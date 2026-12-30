@@ -356,4 +356,16 @@ enum API {
         default: return ""
         }
     }
+    static func lyricsMatching(_ t: Track) async -> String {
+        let primary = (try? await lyrics(t)) ?? ""
+        if !Verse.parse(primary).isEmpty || t.source == 0 || t.title.isEmpty { return primary }
+        let keyword = [t.title,t.artist].filter { !$0.isEmpty }.joined(separator:" ")
+        guard let found = try? await search(0,keyword,false) else { return primary }
+        for candidate in found where candidate.source == 0 {
+            if t.duration > 0, candidate.duration > 0, abs(candidate.duration-t.duration) > 10 { continue }
+            let alt = (try? await lyrics(candidate)) ?? ""
+            if !Verse.parse(alt).isEmpty { return alt }
+        }
+        return primary
+    }
 }

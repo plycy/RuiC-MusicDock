@@ -52,7 +52,7 @@ enum Library {
     }
     static func lyrics(_ t: Track) async -> String {
         if !t.file.isEmpty { return (try? String(contentsOf:file(t,"lrc"), encoding:.utf8)) ?? "" }
-        return (try? await API.lyrics(t)) ?? ""
+        return await API.lyricsMatching(t)
     }
     static let covers: NSCache<NSString,UIImage> = {
         let c = NSCache<NSString,UIImage>()

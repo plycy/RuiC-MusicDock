@@ -21,6 +21,30 @@ final class Player: ObservableObject {
     @Published var verses = [Verse]()
     @Published var image: UIImage?
     @Published var mode = 0
+    //—— 2.2.0 改进：倍速 / 定时关闭 / 歌词偏移 / 断点续播 ——//
+    static let rates: [Double] = [0.5,0.75,1,1.25,1.5,2]
+    @Published var rate = 1.0 {
+        didSet {
+            UserDefaults.standard.set(rate,forKey:"playback.rate")
+            if playing { audio.rate = Float(rate) }
+        }
+    }
+    @Published var sleepChoice = 0
+    @Published var sleepRemaining = 0
+    @Published var lyricShift = UserDefaults.standard.double(forKey:"playback.lyricShift") {
+        didSet { UserDefaults.standard.set(lyricShift,forKey:"playback.lyricShift") }
+    }
+    private struct SessionState: Codable {
+        var tracks: [Track]
+        var index: Int
+        var elapsed: Double
+        var mode: Int
+    }
+    private var sleepTick: Timer?
+    private var resumeSeek: Double?
+    private var resumeTrackID = ""
+    private var saves = 0
+    private var interrupted = false
     private let audio = AVPlayer()
     private var requests = [String:Task<Void,Never>]()
     private var searches: Task<Void,Never>?
@@ -35,12 +59,25 @@ final class Player: ObservableObject {
     private var high: Bool { UserDefaults.standard.object(forKey:"lossless") as? Bool ?? true }
 
     init() {
+        let storedRate = UserDefaults.standard.double(forKey:"playback.rate")
+        if storedRate >= 0.5, storedRate <= 2 { rate = storedRate }
+        if let data = UserDefaults.standard.data(forKey:"playback.resume"),
+           let saved = try? JSONDecoder().decode(SessionState.self,from:data),
+           saved.tracks.indices.contains(saved.index), saved.elapsed > 3 {
+            queue = saved.tracks; index = saved.index; current = saved.tracks[saved.index]
+            let length = Double(current.duration)
+            elapsed = length > 0 ? min(saved.elapsed,length) : saved.elapsed
+            mode = min(2,max(0,saved.mode))
+            resumeSeek = elapsed; resumeTrackID = current.id
+        }
         updateArt(current)
         observer = audio.addPeriodicTimeObserver(forInterval:CMTime(seconds:0.4,preferredTimescale:600),queue:.main) { [weak self] time in
             Task { @MainActor in
-                guard let self, self.playing, self.tab == 0, time.seconds.isFinite else { return }
+                guard let self, self.playing, time.seconds.isFinite else { return }
                 self.elapsed = max(0,time.seconds)
-                if let d = self.audio.currentItem?.duration.seconds, d.isFinite && d > 0 { self.duration = d }
+                if self.tab == 0, let d = self.audio.currentItem?.duration.seconds, d.isFinite && d > 0 { self.duration = d }
+                self.saves += 1
+                if self.saves >= 25 { self.saves = 0; self.saveSession() }
             }
         }
         let center = MPRemoteCommandCenter.shared()
@@ -69,8 +106,17 @@ final class Player: ObservableObject {
         }
         let nc = NotificationCenter.default
         interruption = nc.addObserver(forName:AVAudioSession.interruptionNotification,object:nil,queue:.main) { [weak self] note in
-            if (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue {
-                Task { @MainActor in self?.pause() }
+            Task { @MainActor in
+                guard let self, let info = note.userInfo else { return }
+                if (info[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue {
+                    self.interrupted = self.playing
+                    self.pause()
+                } else if (info[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.ended.rawValue,
+                          (info[AVAudioSessionInterruptionShouldResumeKey] as? UInt) == 1,
+                          self.interrupted {
+                    self.interrupted = false
+                    self.start()
+                }
             }
         }
         route = nc.addObserver(forName:AVAudioSession.routeChangeNotification,object:nil,queue:.main) { [weak self] note in
@@ -208,6 +254,7 @@ final class Player: ObservableObject {
         queue = list; index = i; elapsed = 0; loading = true
         let ticket = generation, item = saved(list[i]) ?? list[i], lossless = high
         current = item; duration = Double(item.duration); updateArt(item)
+        if resumeTrackID != item.id { resumeSeek = nil }
         resolving = Task {
             do {
                 let location: URL
@@ -247,10 +294,12 @@ final class Player: ObservableObject {
         guard !queue.isEmpty else { return }
         let offset = mode == 2 && queue.count > 1 ? Int.random(in:1..<queue.count) : delta
         play(queue,(index+offset+queue.count)%queue.count)
+        saveSession()
     }
     func pause() {
         if loading { reset() }
         else { audio.pause(); playing = false }
+        saveSession()
         publish()
     }
     private func start() {
@@ -259,7 +308,20 @@ final class Player: ObservableObject {
             try session.setCategory(.playback,mode:.default)
             try session.setActive(true)
             if let d = audio.currentItem?.duration.seconds, d.isFinite && d>0 { duration = d }
-            audio.play(); playing = true; loading = false
+            if let position = resumeSeek, resumeTrackID == current.id, position > 1, audio.currentItem != nil {
+                resumeSeek = nil
+                loading = false
+                elapsed = position
+                audio.currentItem?.seek(to:CMTime(seconds:position,preferredTimescale:600)) { [weak self] _ in
+                    Task { @MainActor in
+                        guard let self else { return }
+                        self.audio.play(); self.audio.rate = Float(self.rate)
+                        self.playing = true; self.publish()
+                    }
+                }
+                return
+            }
+            audio.play(); audio.rate = Float(rate); playing = true; loading = false
             publish()
         } catch { failed(generation) }
     }
@@ -274,11 +336,39 @@ final class Player: ObservableObject {
         audio.seek(to:CMTime(seconds:elapsed,preferredTimescale:600))
         publish()
     }
+    func saveSession() {
+        guard !queue.isEmpty, queue.indices.contains(index) else { return }
+        let state = SessionState(tracks:queue,index:index,elapsed:elapsed,mode:mode)
+        if let data = try? JSONEncoder().encode(state) { UserDefaults.standard.set(data,forKey:"playback.resume") }
+    }
+    func setSleep(minutes: Int) {
+        sleepChoice = minutes
+        sleepTick?.invalidate(); sleepTick = nil
+        sleepRemaining = max(0,minutes)*60
+        guard minutes > 0 else { return }
+        let tick = Timer.scheduledTimer(withTimeInterval:1,repeats:true) { [weak self] timer in
+            Task { @MainActor in
+                guard let self else { timer.invalidate(); return }
+                self.sleepRemaining = max(0,self.sleepRemaining-1)
+                guard self.sleepRemaining == 0 else { return }
+                timer.invalidate(); self.sleepTick = nil; self.sleepChoice = 0
+                self.pause()
+            }
+        }
+        RunLoop.main.add(tick,forMode:.common)
+        sleepTick = tick
+    }
+    func nudgeLyrics(_ tenths: Int) {
+        lyricShift = min(5,max(-5,((lyricShift*10)+Double(tenths)).rounded()/10))
+    }
+    func cycleRate() {
+        rate = Self.rates.first { $0 > rate+0.001 } ?? Self.rates[0]
+    }
     private func publish() {
         MPNowPlayingInfoCenter.default().nowPlayingInfo = [
             MPMediaItemPropertyTitle:current.title,MPMediaItemPropertyArtist:current.artist,
             MPMediaItemPropertyPlaybackDuration:duration,MPNowPlayingInfoPropertyElapsedPlaybackTime:elapsed,
-            MPNowPlayingInfoPropertyPlaybackRate:playing ? 1.0 : 0.0
+            MPNowPlayingInfoPropertyPlaybackRate:playing ? rate : 0.0
         ]
     }
 }

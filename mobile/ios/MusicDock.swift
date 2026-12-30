@@ -129,6 +129,9 @@ struct Home: View {
         .onChange(of:auth.message) { value in
             if panel == nil, let value { p.message = value; auth.message = nil }
         }
+        .onChange(of:phase) { value in
+            if value == .background { p.saveSession() }
+        }
         .alert("音乐坞",isPresented:Binding(get:{p.message != nil},set:{ if !$0 { p.message = nil } })) {
             Button("知道了",role:.cancel) {}
         } message: { Text(p.message ?? "") }
@@ -173,7 +176,7 @@ struct Home: View {
     private var playLabel: String { p.loading ? "取消加载" : p.playing ? "暂停" : "播放" }
     private var currentLine: Int {
         var low = 0, high = p.verses.count
-        let position = Int(p.elapsed * 1000) + 45
+        let position = Int((p.elapsed+p.lyricShift) * 1000) + 45
         while low < high {
             let mid = (low + high) / 2
             if p.verses[mid].id <= position { low = mid + 1 } else { high = mid }
@@ -207,6 +210,14 @@ struct Home: View {
                             .font(.footnote).foregroundColor(.secondary).lineLimit(1)
                     }
                     Spacer()
+                    if p.rate != 1 {
+                        Button { p.cycleRate() } label: {
+                            Text(String(format:"%.4g×",p.rate)).font(.caption.bold())
+                                .padding(.horizontal,7).padding(.vertical,3)
+                                .background(Capsule().fill(Color.gold.opacity(0.18)))
+                                .foregroundColor(.gold)
+                        }.accessibilityLabel("播放倍速，点按切换")
+                    }
                     symbol(p.saved(p.current) == nil ? "arrow.down.to.line" : "checkmark","下载或管理") { save(p.current) }.foregroundColor(.gold)
                     symbol("list.bullet","播放列表") { panel = .queue }
                 }
@@ -218,6 +229,12 @@ struct Home: View {
                     }).disabled(p.duration <= 0 || p.loading)
                     Text(clock(Int(p.duration)))
                 }.font(.caption.monospacedDigit()).foregroundColor(.secondary)
+                if p.sleepRemaining > 0 {
+                    HStack(spacing:4) {
+                        Image(systemName:"moon.zzz.fill").font(.system(size:10))
+                        Text(String(format:"定时关闭 %d:%02d",p.sleepRemaining/60,p.sleepRemaining%60)).font(.caption2.monospacedDigit())
+                    }.foregroundColor(.gold)
+                }
                 HStack {
                     symbol(["repeat","repeat.1","shuffle"][p.mode],"播放模式",size:16) { p.mode = (p.mode+1)%3 }.foregroundColor(.gold)
                     Spacer()
@@ -327,9 +344,20 @@ struct Home: View {
             Form {
                 Toggle("播放时液态球流动",isOn:$motion)
                 Toggle("无损优先",isOn:$high)
+                Picker("播放倍速",selection:Binding(get:{ p.rate },set:{ p.rate = $0 })) {
+                    ForEach(Player.rates,id:\.self) { value in Text(String(format:"%.4g×",value)).tag(value) }
+                }
+                Picker("定时关闭",selection:Binding(get:{ p.sleepChoice },set:{ p.setSleep(minutes:$0) })) {
+                    Text("关").tag(0)
+                    Text("15 分钟").tag(15)
+                    Text("30 分钟").tag(30)
+                    Text("45 分钟").tag(45)
+                    Text("60 分钟").tag(60)
+                    Text("90 分钟").tag(90)
+                }
                 Button("搜索音源") { panel = .sources }
                 NavigationLink { Accounts() } label: { Label("账号与登录",systemImage:"person.crop.circle") }
-                Text("音乐坞 2.1.1\n示例曲目首次播放从项目仓库读取。导入和下载的歌曲仅保存在应用内，卸载前请先导出。仅保存有权下载的内容。5sing 使用 HTTP，可在音源设置关闭。").font(.footnote).foregroundColor(.secondary)
+                Text("音乐坞 2.2.0\n新增：断点续播、定时关闭、播放倍速、歌词偏移校正、歌词跨音源自动匹配。\n示例曲目首次播放从项目仓库读取。导入和下载的歌曲仅保存在应用内，卸载前请先导出。仅保存有权下载的内容。5sing 使用 HTTP，可在音源设置关闭。").font(.footnote).foregroundColor(.secondary)
             }
         case .sources:
             List(0..<9,id:\.self) { i in
@@ -339,11 +367,21 @@ struct Home: View {
                 }))
             }
         case .lyrics:
-            List(p.verses) { line in
-                Button { p.seek(Double(line.id)/1000); panel = nil } label: {
-                    HStack { Text(clock(line.id/1000)).font(.caption.monospacedDigit()); Text(line.text) }
-                }
-            }.overlay { if p.verses.isEmpty { Text("暂无同步歌词") } }
+            VStack(spacing:0) {
+                HStack(spacing:12) {
+                    Button { p.nudgeLyrics(-1) } label: { Image(systemName:"minus.circle.fill") }
+                    Text(String(format:"歌词偏移 %+.1f 秒",p.lyricShift)).font(.caption.monospacedDigit())
+                    Button { p.nudgeLyrics(1) } label: { Image(systemName:"plus.circle.fill") }
+                    Spacer()
+                    Button("归零") { p.lyricShift = 0 }.font(.caption)
+                }.foregroundColor(.gold).padding(.horizontal,18).padding(.top,10).padding(.bottom,4)
+                Text("歌词出得早按 −，出得晚按 ＋").font(.caption2).foregroundColor(.secondary).padding(.horizontal,18).padding(.bottom,6)
+                List(p.verses) { line in
+                    Button { p.seek(Double(line.id)/1000); panel = nil } label: {
+                        HStack { Text(clock(line.id/1000)).font(.caption.monospacedDigit()); Text(line.text) }
+                    }
+                }.overlay { if p.verses.isEmpty { Text("暂无同步歌词") } }
+            }
         case .queue:
             List(p.queue.indices,id:\.self) { i in
                 Button { p.play(p.queue,i); panel = nil } label: {
