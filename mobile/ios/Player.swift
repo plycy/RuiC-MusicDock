@@ -157,6 +157,34 @@ final class Player: ObservableObject {
         Folders.save(folders)
     }
 
+    //—— 2.4.0 改进：会员试听突破——自动跨音源切换完整版 ——//
+    /// 探测音频流实际时长（只取媒体头，最长等 8 秒）；探测不出返回 nil，按原样播放
+    static func probeDuration(_ url: URL, limit: UInt64 = 8_000_000_000) async -> Double? {
+        let asset = AVURLAsset(url: url)
+        return await withTaskGroup(of: Double?.self) { group in
+            group.addTask { try? await asset.load(.duration).seconds }
+            group.addTask { try? await Task.sleep(nanoseconds: limit); return nil }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first ?? nil
+        }
+    }
+    /// 到酷我/QQ/网易/5sing 搜同名歌，逐个解析并探测时长，返回第一个完整版（Track+URL）
+    func fullVersion(of t: Track, _ high: Bool) async -> (Track, URL)? {
+        let keyword = [t.title, t.artist].filter { !$0.isEmpty }.joined(separator: " ")
+        guard !keyword.isEmpty else { return nil }
+        for src in [1, 9, 0, 2].filter({ $0 != t.source }) {
+            guard let found = try? await API.search(src, keyword, high) else { continue }
+            for cand in found.prefix(8) where API.plausible(cand, against: t) {
+                if Task.isCancelled { return nil }
+                guard let url = try? await API.resolve(cand, high) else { continue }
+                if t.duration >= 30, let dur = await Self.probeDuration(url), dur > 5, dur < Double(t.duration) * 0.8 { continue }
+                return (cand, url)
+            }
+        }
+        return nil
+    }
+
     func search(_ text: String, mask: Int) {
         let word = text.trimmingCharacters(in:.whitespacesAndNewlines)
         guard !word.isEmpty else { message = "请输入歌曲、歌手或公开歌单链接"; return }
@@ -213,6 +241,17 @@ final class Player: ObservableObject {
         for job in jobs where job.finished { imports[job.id] = nil }
         jobs.removeAll { $0.finished }
     }
+    /// 2.4.0：下载遇到会员试听片段（时长不足元数据八成被丢弃）时，自动到其他音源搜同名歌重下完整版
+    private func storeWithFallback(_ item: Track, high: Bool, local: URL?, lrc: URL?,
+                                   progress: @escaping @Sendable (String) -> Void) async throws -> Track {
+        do {
+            return try await Library.store(item, high: high, source: local, lrc: lrc, progress: progress)
+        } catch let error as URLError where error.code == .dataLengthExceedsMaximum {
+            guard local == nil, let alt = await fullVersion(of: item, high) else { throw error }
+            progress("主源仅试听，改从\(alt.0.label)下载完整版")
+            return try await Library.store(alt.0, high: high, source: nil, lrc: lrc, progress: progress)
+        }
+    }
     private func pump() {
         for job in jobs where !job.finished && requests[job.id] == nil {
             if active >= 2 { break }
@@ -221,7 +260,7 @@ final class Player: ObservableObject {
             requests[id] = Task {
                 var note = "已存入曲库"
                 do {
-                    let track = try await Library.store(job.item,high:lossless,source:local?.0,lrc:local?.1) { [weak self] text in
+                    let track = try await storeWithFallback(job.item, high: lossless, local: local?.0, lrc: local?.1) { [weak self] text in
                         Task { @MainActor in
                             guard let self, let i = self.jobs.firstIndex(where: { $0.id == id && !$0.finished }) else { return }
                             self.jobs[i].message = text
@@ -288,8 +327,17 @@ final class Player: ObservableObject {
         resolving = Task {
             do {
                 let location: URL
-                if item.file.isEmpty { location = try await API.resolve(item,lossless) }
-                else { location = Library.file(item) }
+                if item.file.isEmpty {
+                    var picked = try await API.resolve(item, lossless)
+                    // 2.4.0：主源给出会员试听片段（实际时长不足元数据八成）时，自动切其他音源的完整版
+                    if [0, 1, 2, 9].contains(item.source), item.duration >= 30,
+                       let dur = await Self.probeDuration(picked), dur > 5, dur < Double(item.duration) * 0.8,
+                       let alt = await fullVersion(of: item, lossless) {
+                        picked = alt.1
+                        message = "会员试听受限，已从\(alt.0.label)切换完整版"
+                    }
+                    location = picked
+                } else { location = Library.file(item) }
                 guard !Task.isCancelled, ticket == generation else { return }
                 let media = AVPlayerItem(url:location)
                 let nc = NotificationCenter.default

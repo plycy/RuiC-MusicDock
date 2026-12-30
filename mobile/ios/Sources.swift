@@ -260,6 +260,12 @@ enum API {
         return parse(src,rows,high)
     }
 
+    /// 2.4.0：跨源完整版兜底的候选过滤——排除同曲同源；双方时长已知且相差超 10 秒则跳过；任一方时长未知则放行
+    static func plausible(_ cand: Track, against t: Track) -> Bool {
+        guard cand.source != t.source, cand.id != t.id else { return false }
+        if t.duration > 0, cand.duration > 0, abs(cand.duration - t.duration) > 10 { return false }
+        return true
+    }
     static func detect(_ link: String) throws -> (Int,String) {
         guard let u = URLComponents(string: link), ["http","https"].contains(u.scheme ?? ""),
               u.user == nil, u.port == nil, let host = u.host?.lowercased() else { throw URLError(.badURL) }
@@ -303,7 +309,8 @@ enum API {
         let id = encoded(t.sid)
         switch t.source {
         case 0:
-            for level in high ? ["lossless","exhigh"] : ["exhigh"] {
+            // 2.4.0：音质阶梯扩档——无损/极高/较高/标准逐级下探，某档被会员锁定时自动降档取整曲
+            for level in high ? ["lossless","exhigh","higher","standard"] : ["exhigh","higher","standard"] {
                 let body = "ids=%5B\(id)%5D&level=\(level)&encodeType="+(level == "lossless" ? "flac" : "mp3")
                 if let row = try? await get(net+"song/enhance/player/url/v1?"+body,body).rows("data").first,
                    row["freeTrialInfo"] == nil || row["freeTrialInfo"] is NSNull, let target = try? url(row.str("url")) { return target }

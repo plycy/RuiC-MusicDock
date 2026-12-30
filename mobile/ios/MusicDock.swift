@@ -154,7 +154,7 @@ struct Home: View {
             }
             .overlay {
                 if tracks.isEmpty {
-                    Text("歌单是空的——去「搜索」里多选歌曲后点「加入歌单」，或长按任意歌曲选「加入歌单」")
+                    Text("歌单是空的——去「搜索」里多选歌曲后点「加入歌单」，长按任意歌曲选「加入歌单」，或在播放页点「收藏到歌单」收藏正在播放的歌")
                         .font(.caption).foregroundColor(.secondary)
                         .multilineTextAlignment(.center).padding(.horizontal,24)
                 }
@@ -288,6 +288,7 @@ struct Home: View {
                         }.accessibilityLabel("播放倍速，点按切换")
                     }
                     symbol(p.saved(p.current) == nil ? "arrow.down.to.line" : "checkmark","下载或管理") { save(p.current) }.foregroundColor(.gold)
+                    symbol("list.badge.plus","收藏到歌单") { pick([p.current]) }
                     symbol("list.bullet","播放列表") { panel = .queue }
                 }
                 HStack {
@@ -437,7 +438,7 @@ struct Home: View {
                 }
                 Button("搜索音源") { panel = .sources }
                 NavigationLink { Accounts() } label: { Label("账号与登录",systemImage:"person.crop.circle") }
-                Text("音乐坞 2.3.0\n新增：我的歌单（自建收藏夹，歌曲免下载、已下载优先播放）、断点续播、定时关闭、播放倍速、歌词偏移校正、歌词跨音源自动匹配。\n示例曲目首次播放从项目仓库读取。导入和下载的歌曲仅保存在应用内，卸载前请先导出。仅保存有权下载的内容。5sing 使用 HTTP，可在音源设置关闭。").font(.footnote).foregroundColor(.secondary)
+                Text("音乐坞 2.4.0\n新增：播放页一键收藏到歌单；会员试听突破——播放或下载遇到 30 秒试听片段时，自动跨音源切换完整版；网易云音质阶梯扩档（无损/极高/较高/标准），被会员锁定自动降档。\n示例曲目首次播放从项目仓库读取。导入和下载的歌曲仅保存在应用内，卸载前请先导出。仅保存有权下载的内容。5sing 使用 HTTP，可在音源设置关闭。").font(.footnote).foregroundColor(.secondary)
             }
         case .sources:
             List(0..<9,id:\.self) { i in

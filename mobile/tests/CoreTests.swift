@@ -73,6 +73,12 @@ import Foundation
         precondition(Folders.match(songA,in:[crossSource])?.file == "晴天.flac")
         precondition(Folders.match(Track(source:0,sid:"5",title:"晴天",artist:"陈奕迅"),in:[localCopy]) == nil)
         precondition(Folders.match(Track(source:0,sid:"",title:"  ",artist:""),in:[Track(source:1,sid:"",title:"",artist:"")]) == nil)
+        // 2.4.0 跨源完整版兜底的候选过滤
+        let base = Track(source:0,sid:"1",title:"晴天",artist:"周杰伦",duration:263)
+        precondition(API.plausible(Track(source:9,sid:"x",title:"晴天",artist:"周杰伦",duration:265),against:base))
+        precondition(!API.plausible(Track(source:0,sid:"2",title:"晴天",artist:"周杰伦",duration:265),against:base))
+        precondition(!API.plausible(Track(source:9,sid:"x",title:"晴天",artist:"周杰伦",duration:180),against:base))
+        precondition(API.plausible(Track(source:9,sid:"x",title:"晴天",artist:"周杰伦"),against:base))
         print("MusicDock Swift core, account and folder tests passed")
     }
 }
