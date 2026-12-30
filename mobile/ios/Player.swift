@@ -112,7 +112,7 @@ final class Player: ObservableObject {
                     self.interrupted = self.playing
                     self.pause()
                 } else if (info[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.ended.rawValue,
-                          (info[AVAudioSessionInterruptionShouldResumeKey] as? UInt) == 1,
+                          (info[AVAudioSessionInterruptionOptionKey] as? UInt) == 1,
                           self.interrupted {
                     self.interrupted = false
                     self.start()
@@ -127,7 +127,7 @@ final class Player: ObservableObject {
     }
     /// 2.2.0 改进：同一首歌已下载过，播放和下载都走本地文件，不重复下载
     /// 2.3.0 增强：精确 id 匹配之外，按「歌名+歌手」兜底——同一首歌在其他音源下载过也优先播本地
-    func saved(_ t: Track) -> Track? { Folders.match(t, library: library) }
+    func saved(_ t: Track) -> Track? { Folders.match(t, in: library) }
 
     //—— 2.3.0 改进：我的歌单（自建收藏文件夹，歌曲免下载、已下载优先播放）——//
     @Published var folders = Folders.load()
