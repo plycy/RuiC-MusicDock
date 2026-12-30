@@ -125,7 +125,37 @@ final class Player: ObservableObject {
             }
         }
     }
-    func saved(_ t: Track) -> Track? { library.first { $0.id == t.id } }
+    /// 2.2.0 改进：同一首歌已下载过，播放和下载都走本地文件，不重复下载
+    /// 2.3.0 增强：精确 id 匹配之外，按「歌名+歌手」兜底——同一首歌在其他音源下载过也优先播本地
+    func saved(_ t: Track) -> Track? { Folders.match(t, library: library) }
+
+    //—— 2.3.0 改进：我的歌单（自建收藏文件夹，歌曲免下载、已下载优先播放）——//
+    @Published var folders = Folders.load()
+    @discardableResult
+    func createFolder(_ name: String) -> Folder? {
+        guard let folder = Folders.create(&folders, name) else { message = "请输入歌单名称"; return nil }
+        Folders.save(folders)
+        message = "已创建歌单《\(folder.name)》"
+        return folder
+    }
+    func renameFolder(_ id: String, _ name: String) {
+        Folders.rename(&folders, id, name)
+        Folders.save(folders)
+    }
+    func deleteFolder(_ id: String) {
+        Folders.delete(&folders, id)
+        Folders.save(folders)
+    }
+    @discardableResult
+    func addToFolder(_ id: String, _ tracks: [Track]) -> Int {
+        let added = Folders.add(&folders, id, tracks)
+        Folders.save(folders)
+        return added
+    }
+    func removeFromFolder(_ folderID: String, _ trackID: String) {
+        Folders.remove(&folders, folderID, trackID)
+        Folders.save(folders)
+    }
 
     func search(_ text: String, mask: Int) {
         let word = text.trimmingCharacters(in:.whitespacesAndNewlines)

@@ -48,7 +48,7 @@ struct Artwork: View {
 }
 
 private enum Panel: String, Identifiable {
-    case settings = "设置", sources = "搜索音源", lyrics = "同步歌词", queue = "播放列表", files = "文件管理", playlist = "导入歌单"
+    case settings = "设置", sources = "搜索音源", lyrics = "同步歌词", queue = "播放列表", files = "文件管理", playlist = "导入歌单", folders = "我的歌单"
     var id: String { rawValue }
 }
 struct Home: View {
@@ -69,6 +69,14 @@ struct Home: View {
     @State private var picking = false
     @State private var batch = false
     @State private var selected = Set<String>()
+    //—— 2.3.0 改进：我的歌单 ——//
+    @State private var folderPick = false
+    @State private var folderAdd = [Track]()
+    @State private var showNewFolder = false
+    @State private var newFolderName = ""
+    @State private var renameFolder: Folder?
+    @State private var renameText = ""
+    @State private var deleteFolder: Folder?
     @FocusState private var keyboard: Bool
 
     private var shown: [Track] {
@@ -91,6 +99,67 @@ struct Home: View {
     }
     private func select(_ song: Track) {
         if selected.contains(song.id) { selected.remove(song.id) } else { selected.insert(song.id) }
+    }
+    /// 2.3.0 改进：打开歌单面板进入「选择模式」，点歌单即把给定歌曲加入
+    private func pick(_ list: [Track]) {
+        guard !list.isEmpty else { return }
+        folderAdd = list
+        folderPick = true
+        panel = .folders
+    }
+    /// 2.3.0 改进：歌单详情——播放全部/单曲播放/移出歌单；已下载歌曲标「已下载」
+    @ViewBuilder private func folderDetail(_ folder: Folder) -> some View {
+        let tracks = p.folders.first { $0.id == folder.id }?.tracks ?? folder.tracks
+        VStack(spacing:0) {
+            HStack(spacing:10) {
+                Button {
+                    guard !tracks.isEmpty else { return }
+                    p.play(tracks,0); panel = nil; change(0)
+                } label: {
+                    Label("播放全部",systemImage:"play.fill")
+                        .font(.subheadline.bold())
+                        .foregroundColor(tracks.isEmpty ? .secondary : .ink)
+                        .padding(.horizontal,14).padding(.vertical,7)
+                        .background(Capsule().fill(tracks.isEmpty ? Color.white.opacity(0.08) : Color.gold))
+                }
+                .disabled(tracks.isEmpty)
+                Spacer()
+                Text("\(tracks.count) 首").font(.caption).foregroundColor(.secondary)
+            }.padding(.horizontal,16).padding(.vertical,8)
+            List {
+                ForEach(tracks) { t in
+                    HStack(spacing:10) {
+                        Button {
+                            p.play(tracks,tracks.firstIndex { $0.id == t.id } ?? 0); panel = nil; change(0)
+                        } label: {
+                            HStack(spacing:10) {
+                                Artwork(song:t)
+                                VStack(alignment:.leading,spacing:4) {
+                                    Text(t.title).font(.subheadline).foregroundColor(.white).lineLimit(1)
+                                    Text(t.artist).font(.caption).foregroundColor(.secondary).lineLimit(1)
+                                }
+                                Spacer()
+                                if p.saved(t) != nil {
+                                    Text("已下载").font(.caption2.bold()).foregroundColor(.gold)
+                                        .padding(.horizontal,6).padding(.vertical,2)
+                                        .background(Capsule().fill(Color.gold.opacity(0.15)))
+                                } else {
+                                    Text(t.label).font(.caption2).foregroundColor(.secondary)
+                                }
+                            }
+                        }
+                        symbol("xmark.circle","移出歌单",size:16) { p.removeFromFolder(folder.id,t.id) }
+                    }
+                }
+            }
+            .overlay {
+                if tracks.isEmpty {
+                    Text("歌单是空的——去「搜索」里多选歌曲后点「加入歌单」，或长按任意歌曲选「加入歌单」")
+                        .font(.caption).foregroundColor(.secondary)
+                        .multilineTextAlignment(.center).padding(.horizontal,24)
+                }
+            }
+        }
     }
 
     var body: some View {
@@ -285,11 +354,21 @@ struct Home: View {
                 Text(summary(tracks.count)).font(.caption).foregroundColor(.secondary).lineLimit(2)
                 Spacer()
                 if p.tab == 1 && !tracks.isEmpty {
-                    Button(batch ? (selected.isEmpty ? "取消" : "下载所选") : "多选") {
-                        if batch && !selected.isEmpty { p.enqueue(tracks.filter { selected.contains($0.id) }); change(3) }
-                        else { batch.toggle() }
+                    if batch {
+                        HStack(spacing:12) {
+                            Button(selected.isEmpty ? "取消" : "下载所选") {
+                                if !selected.isEmpty { p.enqueue(tracks.filter { selected.contains($0.id) }); change(3) }
+                                else { batch.toggle() }
+                            }
+                            if !selected.isEmpty { Button("加入歌单") { pick(Array(tracks.filter { selected.contains($0.id) })) } }
+                        }
+                    } else {
+                        Button("多选") { batch.toggle() }
                     }
-                } else if p.tab == 2 { Button("＋ 导入音频") { picking = true } }
+                } else if p.tab == 2 {
+                    Button("☆ 我的歌单") { folderPick = false; panel = .folders }
+                    Button("＋ 导入音频") { picking = true }
+                }
                 else if p.tab == 3 { Button("清除已结束") { p.clearJobs() } }
             }.font(.subheadline.bold()).foregroundColor(.gold).frame(minHeight:34)
             ScrollView {
@@ -337,6 +416,7 @@ struct Home: View {
             else if busy { symbol("stop.fill","取消下载") { p.cancel(t.id) } }
             else { symbol(saved ? "ellipsis" : "arrow.down.to.line",saved ? "文件管理" : "下载") { save(t) }.foregroundColor(.gold) }
         }.padding(.vertical,11)
+            .contextMenu { Button { pick([t]) } label: { Label("加入歌单", systemImage: "list.badge.plus") } }
     }
     @ViewBuilder private func panelBody(_ page: Panel) -> some View {
         switch page {
@@ -357,7 +437,7 @@ struct Home: View {
                 }
                 Button("搜索音源") { panel = .sources }
                 NavigationLink { Accounts() } label: { Label("账号与登录",systemImage:"person.crop.circle") }
-                Text("音乐坞 2.2.0\n新增：断点续播、定时关闭、播放倍速、歌词偏移校正、歌词跨音源自动匹配。\n示例曲目首次播放从项目仓库读取。导入和下载的歌曲仅保存在应用内，卸载前请先导出。仅保存有权下载的内容。5sing 使用 HTTP，可在音源设置关闭。").font(.footnote).foregroundColor(.secondary)
+                Text("音乐坞 2.3.0\n新增：我的歌单（自建收藏夹，歌曲免下载、已下载优先播放）、断点续播、定时关闭、播放倍速、歌词偏移校正、歌词跨音源自动匹配。\n示例曲目首次播放从项目仓库读取。导入和下载的歌曲仅保存在应用内，卸载前请先导出。仅保存有权下载的内容。5sing 使用 HTTP，可在音源设置关闭。").font(.footnote).foregroundColor(.secondary)
             }
         case .sources:
             List(0..<9,id:\.self) { i in
@@ -384,8 +464,12 @@ struct Home: View {
             }
         case .queue:
             List(p.queue.indices,id:\.self) { i in
-                Button { p.play(p.queue,i); panel = nil } label: {
-                    Text(p.queue[i].title+" · "+p.queue[i].artist).foregroundColor(i == p.index ? .gold : .white)
+                HStack {
+                    Button { p.play(p.queue,i); panel = nil } label: {
+                        Text(p.queue[i].title+" · "+p.queue[i].artist).foregroundColor(i == p.index ? .gold : .white)
+                    }
+                    Spacer()
+                    symbol("list.badge.plus","加入歌单",size:16) { pick([p.queue[i]]) }
                 }
             }
         case .playlist:
@@ -393,6 +477,93 @@ struct Home: View {
                 Text("支持网易云、酷我和 QQ 音乐的公开歌单，最多 300 首。")
                 TextField("公开歌单链接",text:$link).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 Button("导入") { query = link; panel = nil; runSearch() }.disabled((try? API.detect(link.trimmingCharacters(in:.whitespacesAndNewlines))) == nil)
+            }
+        case .folders:
+            List {
+                if folderPick {
+                    Section {
+                        Text("把 \(folderAdd.count) 首加入歌单：点一个歌单名称")
+                            .font(.caption).foregroundColor(.secondary)
+                    }
+                    Section {
+                        ForEach(p.folders) { folder in
+                            Button {
+                                let added = p.addToFolder(folder.id, folderAdd)
+                                folderPick = false; panel = nil
+                                p.message = added > 0 ? "已将 \(added) 首加入《\(folder.name)》" : "《\(folder.name)》里已经有这些歌了"
+                            } label: {
+                                HStack {
+                                    Text(folder.name).foregroundColor(.white)
+                                    Spacer()
+                                    Text("\(folder.tracks.count) 首").font(.caption).foregroundColor(.secondary)
+                                    Image(systemName:"plus.circle.fill").foregroundColor(.gold)
+                                }
+                            }
+                        }
+                        if p.folders.isEmpty {
+                            Text("还没有歌单，点下方「＋ 新建歌单并加入」").font(.caption).foregroundColor(.secondary)
+                        }
+                    }
+                    Section {
+                        Button("＋ 新建歌单并加入") { newFolderName = ""; showNewFolder = true }
+                    }
+                } else {
+                    Section {
+                        ForEach(p.folders) { folder in
+                            NavigationLink { folderDetail(folder) } label: {
+                                HStack(spacing:10) {
+                                    Image(systemName:"music.note.list").foregroundColor(.gold).frame(width:30)
+                                    VStack(alignment:.leading,spacing:3) {
+                                        Text(folder.name).foregroundColor(.white)
+                                        Text("\(folder.tracks.count) 首 · 已下载 \(folder.tracks.filter { p.saved($0) != nil }.count) 首")
+                                            .font(.caption2).foregroundColor(.secondary)
+                                    }
+                                }
+                            }
+                            .contextMenu {
+                                Button("重命名") { renameFolder = folder; renameText = folder.name }
+                                Button("删除",role:.destructive) { deleteFolder = folder }
+                            }
+                        }
+                        if p.folders.isEmpty {
+                            Text("还没有歌单。点上方「＋ 新建歌单」，建一个自己场景的收藏夹，比如「开车听」「睡前轻音乐」。歌单里的歌曲不用下载：播放时已下载的优先播本地文件，没下载的在线解析。")
+                                .font(.caption).foregroundColor(.secondary)
+                        }
+                    } header: {
+                        HStack {
+                            Spacer()
+                            Button("＋ 新建歌单") { newFolderName = ""; showNewFolder = true }.font(.caption)
+                        }
+                    }
+                }
+            }
+            .alert("新建歌单",isPresented:$showNewFolder) {
+                TextField("歌单名称，如：开车听",text:$newFolderName)
+                Button("创建") {
+                    if let folder = p.createFolder(newFolderName), folderPick {
+                        let added = p.addToFolder(folder.id, folderAdd)
+                        folderPick = false; panel = nil
+                        p.message = "已将 \(added) 首加入《\(folder.name)》"
+                    }
+                }
+                Button("取消",role:.cancel) {}
+            }
+            .alert("重命名歌单",isPresented:Binding(get:{ renameFolder != nil },set:{ if !$0 { renameFolder = nil } })) {
+                TextField("歌单名称",text:$renameText)
+                Button("保存") {
+                    if let folder = renameFolder { p.renameFolder(folder.id, renameText) }
+                    renameFolder = nil
+                }
+                Button("取消",role:.cancel) { renameFolder = nil }
+            }
+            .confirmationDialog("删除歌单「\(deleteFolder?.name ?? "")」？只移除歌单里的歌曲引用，已下载的音频文件保留。",
+                               isPresented:Binding(get:{ deleteFolder != nil },set:{ if !$0 { deleteFolder = nil } }),
+                               titleVisibility:.visible) {
+                Button("删除",role:.destructive) {
+                    if let folder = deleteFolder { p.deleteFolder(folder.id) }
+                    deleteFolder = nil
+                }
+                Button("取消",role:.cancel) { deleteFolder = nil }
             }
         case .files:
             if let file {
