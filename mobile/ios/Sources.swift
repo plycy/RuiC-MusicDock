@@ -305,6 +305,14 @@ enum API {
         let parts = t.sid.components(separatedBy: ":")
         return "?songid="+encoded(parts[0])+"&songtype="+encoded(parts.last ?? "yc")
     }
+    /// 2.5.0：Meting 公共服务——第三方服务器配了网易云 VIP Cookie，可匿名解析被会员锁定的整曲
+    static func metingURL(_ sid: String, _ quality: String) -> URL? {
+        var c = URLComponents()
+        c.scheme = "https"; c.host = "meting.liveling.top"; c.path = "/api"
+        c.queryItems = [URLQueryItem(name:"server",value:"netease"),URLQueryItem(name:"type",value:"url"),
+                        URLQueryItem(name:"id",value:sid),URLQueryItem(name:"quality",value:quality)]
+        return c.url
+    }
     static func resolve(_ t: Track, _ high: Bool) async throws -> URL {
         let id = encoded(t.sid)
         switch t.source {
@@ -316,6 +324,9 @@ enum API {
                    row["freeTrialInfo"] == nil || row["freeTrialInfo"] is NSNull, let target = try? url(row.str("url")) { return target }
                 try Task.checkCancellation()
             }
+            // 2.5.0：全档被会员锁定——改经 Meting 公共 VIP 服务解析整曲（无损优先给无损，否则极高；
+            // 播放端仍有试听探测与跨源兜底双保险，Meting 失效不会比原来更差）
+            if let u = metingURL(id, high ? "lossless" : "exhigh") { return u }
             return try url("https://music.163.com/song/media/outer/url?id=\(id).mp3")
         case 1:
             for br in high ? ["2000kflac","320kmp3","128kmp3"] : ["320kmp3","128kmp3"] {

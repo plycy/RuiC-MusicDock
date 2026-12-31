@@ -21,8 +21,8 @@ jobs:
           app=build/Build/Products/Release-iphoneos/MusicDock.app
           test -f "$app/MusicDock"
           mkdir -p Payload && cp -R "$app" Payload/
-          zip -qry MusicDock-2.4.0-unsigned.ipa Payload
-          ls -lh MusicDock-2.4.0-unsigned.ipa
+          zip -qry MusicDock-2.5.0-unsigned.ipa Payload
+          ls -lh MusicDock-2.5.0-unsigned.ipa
       - name: Publish release
         if: always()
         uses: softprops/action-gh-release@v2
@@ -30,6 +30,6 @@ jobs:
           tag_name: ios-build-${{ github.run_number }}
           name: iOS build ${{ github.run_number }}
           files: |
-            MusicDock-2.4.0-unsigned.ipa
+            MusicDock-2.5.0-unsigned.ipa
             build.log
           fail_on_unmatched_files: false

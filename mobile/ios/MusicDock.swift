@@ -438,7 +438,7 @@ struct Home: View {
                 }
                 Button("搜索音源") { panel = .sources }
                 NavigationLink { Accounts() } label: { Label("账号与登录",systemImage:"person.crop.circle") }
-                Text("音乐坞 2.4.0\n新增：播放页一键收藏到歌单；会员试听突破——播放或下载遇到 30 秒试听片段时，自动跨音源切换完整版；网易云音质阶梯扩档（无损/极高/较高/标准），被会员锁定自动降档。\n示例曲目首次播放从项目仓库读取。导入和下载的歌曲仅保存在应用内，卸载前请先导出。仅保存有权下载的内容。5sing 使用 HTTP，可在音源设置关闭。").font(.footnote).foregroundColor(.secondary)
+                Text("音乐坞 2.5.0\n新增：播放页一键收藏到歌单；会员试听突破——网易云歌曲被会员锁定时经公共 VIP 服务解析整曲，遇 30/45 秒试听片段自动跨音源切换完整版；音质阶梯扩档自动降档。\n示例曲目首次播放从项目仓库读取。导入和下载的歌曲仅保存在应用内，卸载前请先导出。仅保存有权下载的内容。5sing 使用 HTTP，可在音源设置关闭。").font(.footnote).foregroundColor(.secondary)
             }
         case .sources:
             List(0..<9,id:\.self) { i in

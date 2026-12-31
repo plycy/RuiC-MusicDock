@@ -79,6 +79,11 @@ import Foundation
         precondition(!API.plausible(Track(source:0,sid:"2",title:"晴天",artist:"周杰伦",duration:265),against:base))
         precondition(!API.plausible(Track(source:9,sid:"x",title:"晴天",artist:"周杰伦",duration:180),against:base))
         precondition(API.plausible(Track(source:9,sid:"x",title:"晴天",artist:"周杰伦"),against:base))
+        // 2.5.0 Meting 公共 VIP 服务地址构造
+        if let mu = API.metingURL("12345", "exhigh") {
+            precondition(mu.scheme == "https" && mu.host == "meting.liveling.top" && mu.path == "/api")
+            precondition(mu.absoluteString.contains("server=netease") && mu.absoluteString.contains("id=12345") && mu.absoluteString.contains("quality=exhigh"))
+        } else { preconditionFailure("metingURL returned nil") }
         print("MusicDock Swift core, account and folder tests passed")
     }
 }
