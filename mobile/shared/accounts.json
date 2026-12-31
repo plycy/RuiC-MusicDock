@@ -3,5 +3,7 @@
   {"id":"qq","name":"QQ 音乐","url":"https://y.qq.com/","package":"com.tencent.qqmusic","hosts":["y.qq.com","qqmusic.qq.com"]},
   {"id":"kuwo","name":"酷我音乐","url":"https://www.kuwo.cn/","package":"cn.kuwo.player","hosts":["kuwo.cn"]},
   {"id":"kugou","name":"酷狗音乐","url":"https://www.kugou.com/","package":"com.kugou.android","hosts":["kugou.com"]},
-  {"id":"5sing","name":"5sing 音乐","url":"https://5sing.kugou.com/index.html","package":"com.sing.client","hosts":["5sing.kugou.com","5sing.com","login.kugou.com","passport.kugou.com"]}
+  {"id":"5sing","name":"5sing 音乐","url":"https://5sing.kugou.com/index.html","package":"com.sing.client","hosts":["5sing.kugou.com","5sing.com","login.kugou.com","passport.kugou.com"]},
+  {"id":"qishui","name":"汽水音乐","url":"https://www.qishui.com/","package":"com.luna.music","hosts":["qishui.com","douyin.com","iesdouyin.com","bytedance.com","snssdk.com","volcengine.com","toutiao.com","zijieapi.com","douyinvod.com"]},
+  {"id":"douyin","name":"抖音","url":"https://www.douyin.com/","package":"com.ss.android.ugc.aweme","hosts":["douyin.com","iesdouyin.com","bytedance.com","snssdk.com","zijieapi.com","toutiao.com","volcengine.com","douyinvod.com"]}
 ]

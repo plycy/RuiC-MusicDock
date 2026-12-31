@@ -346,8 +346,21 @@ enum API {
                         URLQueryItem(name:"tz_name",value:"Asia/Shanghai"),URLQueryItem(name:"tz_offset",value:"28800")]
         return c.url
     }
-    /// 2.7.0：JSON POST——汽水官方接口带 Luna UA 与 X-Argus/x-common-params-v2 头；第三方解密代理用普通 JSON
-    static func postJSON(_ s: String, _ body: String, luna: Bool) async throws -> Object {
+    /// 2.8.0：汽水账号状态查询——/luna/pc/me 需登录态；接口若要求应用级签名则优雅降级为「未能核验」
+    static func qishuiAccountStatus() async -> String {
+        guard !Passport.cookie.isEmpty else { return "尚未同步登录态：请先在站内登录抖音" }
+        guard let u = URL(string: "https://api.qishui.com/luna/pc/me?aid=386088&app_name=luna_pc&channel=pc_web") else { return "未能核验" }
+        var r = URLRequest(url: u)
+        r.setValue("LunaPC/3.8.0(467160162)", forHTTPHeaderField: "User-Agent")
+        r.setValue("application/json", forHTTPHeaderField: "Accept")
+        r.setValue(Passport.cookie, forHTTPHeaderField: "Cookie")
+        guard let (data, resp) = try? await session.data(for: r),
+              (resp as? HTTPURLResponse)?.statusCode == 200, !data.isEmpty,
+              let d = (try? json(data)) as? Object else { return "未能核验：接口需要应用签名或登录态已过期" }
+        return Passport.parseMe(d)
+    }
+    /// 2.8.0：cookie 参数——带抖音 passport 登录态时汽水按账号权益解析
+    static func postJSON(_ s: String, _ body: String, luna: Bool, cookie: String = "") async throws -> Object {
         var r = URLRequest(url: try url(s))
         r.httpMethod = "POST"
         r.setValue("application/json; charset=UTF-8", forHTTPHeaderField: "Content-Type")
@@ -355,6 +368,7 @@ enum API {
             r.setValue("com.luna.music/100159040 (Linux; U; Android 11; zh_CN; Cronet/TTNetVersion:dd1b0931 2024-06-28 QuicVersion:d299248d 2024-04-09)", forHTTPHeaderField: "User-Agent")
             r.setValue("=", forHTTPHeaderField: "X-Argus")
             r.setValue("channel=appstore&aid=8478&device_id=1100210274091033", forHTTPHeaderField: "x-common-params-v2")
+            if !cookie.isEmpty { r.setValue(cookie, forHTTPHeaderField: "Cookie") }
         } else {
             r.setValue("MusicDock/2.1 (https://github.com/HRuiCcc/RuiC-MusicDock)", forHTTPHeaderField: "User-Agent")
         }
@@ -468,13 +482,14 @@ enum API {
                 try Task.checkCancellation()
             }
         case 12:
-            // 2.7.0：汽水音乐——h5 track_v2 网页通道匿名取流：免费曲整曲直接返回；
+            // 2.7.0：汽水音乐——h5 track_v2 网页通道取流：免费曲整曲直接返回；
             // 会员曲匿名只有 30 秒试听，作为兜底返回，由播放端探测时长后跨源切换完整版
+            // 2.8.0：带抖音 passport 登录态（Cookie）时按账号权益解析
             var preview: URL?
             for host in ["api5-lq.qishui.com", "api.qishui.com"] {
                 guard let u = qishuiTrackURL(host) else { continue }
                 let body = "{\"track_id\":\"\(t.sid)\",\"media_type\":\"track\",\"queue_type\":\"search_one_track\",\"scene_name\":\"search\"}"
-                guard let d = try? await postJSON(u.absoluteString, body, luna: true) else { continue }
+                guard let d = try? await postJSON(u.absoluteString, body, luna: true, cookie: Passport.cookie) else { continue }
                 for s in qishuiStreams(d) {
                     guard let target = try? url(s.link) else { continue }
                     if s.metaDur <= 0 || s.streamDur > s.metaDur * 0.8 { return target }

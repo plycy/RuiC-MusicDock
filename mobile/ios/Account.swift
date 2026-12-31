@@ -90,3 +90,30 @@ struct MusicSite: Decodable, Identifiable {
         return .approved(code)
     }
 }
+
+/// 2.8.0：抖音 passport 登录态——汽水音乐的账号即抖音账号，官网无独立登录页。
+/// 站内登录抖音/汽水后抽取会话 Cookie，供汽水音源解析（会员权益按账号生效）与账号状态查询使用。
+/// 纯逻辑放在本文件（测试编译集内）；WebKit 抽取在 Accounts.swift 的 extension Passport.sync()。
+enum Passport {
+    static let domains = ["douyin.com","iesdouyin.com","bytedance.com","snssdk.com","zijieapi.com","toutiao.com","qishui.com","volcengine.com"]
+    static let names = ["sessionid","sessionid_ss","sid_tt","sid_guard","passport_csrf_token","ttwid","uid_tt","uid_tt_ss","ssid_ucp_v1","session_tlb_tag","odin_tt"]
+    static func match(domain: String) -> Bool {
+        let host = domain.lowercased().hasPrefix(".") ? String(domain.dropFirst()) : domain.lowercased()
+        return domains.contains { host == $0 || host.hasSuffix("." + $0) }
+    }
+    static func header(_ cookies: [(name: String, value: String, domain: String)]) -> String {
+        var seen = [String: String]()
+        for c in cookies where names.contains(c.name) && match(domain: c.domain) { seen[c.name] = c.value }
+        return seen.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: "; ")
+    }
+    static var cookie: String { UserDefaults.standard.string(forKey: "mdPassportCookie") ?? "" }
+    /// 解析 /luna/pc/me 回包为账号状态文字（会员/非会员/未能核验）
+    static func parseMe(_ d: Object) -> String {
+        guard (Double(d.str("status_code")) ?? -1) == 0 else { return "未能核验：接口未返回登录态数据" }
+        let me = d.obj("my_info")
+        let stage = me.str("vip_stage").lowercased()
+        let vip = (me["is_vip"] as? NSNumber)?.boolValue == true || stage == "vip" || stage == "svip"
+        let who = me.str("nickname").isEmpty ? "本账号" : me.str("nickname")
+        return vip ? "\(who) · 汽水会员（\(stage.uppercased())）" : "\(who) · 非会员，可在汽水 App 福利页看广告领免费会员时长"
+    }
+}

@@ -213,6 +213,8 @@ struct Home: View {
                 sources |= 1 << 12
                 UserDefaults.standard.set(true,forKey:"md270qishui")
             }
+            // 2.8.0：同步抖音 passport 登录态（站内登录过即可被汽水解析继承）
+            Passport.sync()
         }
         .onChange(of:auth.message) { value in
             if panel == nil, let value { p.message = value; auth.message = nil }
@@ -497,7 +499,7 @@ struct Home: View {
                 }
                 Button("搜索音源") { panel = .sources }
                 NavigationLink { Accounts() } label: { Label("账号与登录",systemImage:"person.crop.circle") }
-                Text("音乐坞 2.7.0\n新增：汽水音乐音源——免费曲匿名播整曲、会员曲自动跨音源切完整版，歌词同步，粘贴汽水分享链接可直解；「曲库」页直接列出全部歌单，点歌单胶囊即播；搜索框与筛选框一键清除。\n上一版：全音源会员突破（网易云/QQ/酷我锁定曲自动切完整版），收藏歌单显示歌名与明确结果提示。\n示例曲目首次播放从项目仓库读取。导入和下载的歌曲仅保存在应用内，卸载前请先导出。仅保存有权下载的内容。5sing 使用 HTTP，可在音源设置关闭。").font(.footnote).foregroundColor(.secondary)
+                Text("音乐坞 2.8.0\n新增：账号与登录加入「汽水音乐」「抖音」——汽水账号即抖音账号，站内登录抖音后登录态自动同步，汽水歌曲按你的账号权益解析；汽水/抖音页可一键检查账号会员状态。看广告领免费会员在汽水 App「我的→免费听」内完成，权益按账号互通。\n上一版：汽水音乐音源——免费曲匿名播整曲、会员曲自动跨音源切完整版，歌词同步，粘贴汽水分享链接可直解；「曲库」页直接列出全部歌单；搜索框与筛选框一键清除。\n示例曲目首次播放从项目仓库读取。导入和下载的歌曲仅保存在应用内，卸载前请先导出。仅保存有权下载的内容。5sing 使用 HTTP，可在音源设置关闭。").font(.footnote).foregroundColor(.secondary)
             }
         case .sources:
             List([0,1,2,3,4,5,6,7,8,9,12],id:\.self) { i in

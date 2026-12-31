@@ -10,6 +10,10 @@ struct Accounts: View {
 
     private func lastLogin(_ site: MusicSite) -> String {
         if let status = auth.status(site) { return status }
+        if (site.id == "qishui" || site.id == "douyin"),
+           let date = UserDefaults.standard.object(forKey:"mdPassportCookieAt") as? Date {
+            return "登录态已同步 · "+date.formatted(date:.numeric,time:.shortened)
+        }
         guard let date = UserDefaults.standard.object(forKey:site.webKey) as? Date else { return "尚未确认登录" }
         return "上次已登录 · "+date.formatted(date:.numeric,time:.shortened)
     }
@@ -17,6 +21,8 @@ struct Accounts: View {
         clearing = true
         WKWebsiteDataStore.default().removeData(ofTypes:WKWebsiteDataStore.allWebsiteDataTypes(),modifiedSince:.distantPast) {
             for site in MusicSite.all { UserDefaults.standard.removeObject(forKey:site.webKey) }
+            UserDefaults.standard.removeObject(forKey:"mdPassportCookie")
+            UserDefaults.standard.removeObject(forKey:"mdPassportCookieAt")
             clearing = false
             revision += 1
         }
@@ -45,7 +51,7 @@ struct Accounts: View {
             }
         }
         .disabled(clearing).navigationTitle("账号与登录")
-        .confirmationDialog("清除五个平台在音乐坞内的网页会话和站点数据？外部 App、浏览器、授权令牌和本地音乐均保留。",isPresented:$prompt,titleVisibility:.visible) {
+        .confirmationDialog("清除各平台在音乐坞内的网页会话和站点数据？外部 App、浏览器、授权令牌和本地音乐均保留。",isPresented:$prompt,titleVisibility:.visible) {
             Button("清除全部站内登录",role:.destructive,action:clear)
         }
         .fullScreenCover(item:$activeSite,onDismiss:{revision += 1}) { site in
@@ -59,6 +65,9 @@ private struct SiteOptions: View {
     let site: MusicSite
     @Binding var activeSite: MusicSite?
     @State private var remove = false
+    // 2.8.0：汽水登录态说明与账号状态查询
+    @State private var accountState: String?
+    @State private var checking = false
     var body: some View {
         Form {
             if site.registration != nil {
@@ -69,6 +78,20 @@ private struct SiteOptions: View {
                         Button("移除本机授权",role:.destructive) { remove = true }
                     }
                 }
+            }
+            if site.id == "qishui" || site.id == "douyin" {
+                Section {
+                    Text(site.id == "qishui"
+                         ? "汽水无独立网页版，账号与抖音互通：在「抖音」行用手机号+验证码登录，登录态自动同步，汽水歌曲即按你的账号权益解析。看广告领免费会员在汽水 App「我的→免费听」内完成，权益按账号共享。"
+                         : "汽水音乐的账号即抖音账号：在此登录后，登录态自动同步给汽水音源。")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    Button(checking ? "正在检查…" : "检查汽水账号状态") {
+                        guard !checking else { return }
+                        checking = true
+                        Task { accountState = await API.qishuiAccountStatus(); checking = false }
+                    }.disabled(checking)
+                    if let accountState { Text(accountState).font(.footnote) }
+                } header: { Text("汽水登录态") }
             }
             Section {
                 if let date = UserDefaults.standard.object(forKey:site.webKey) as? Date {
@@ -114,6 +137,7 @@ private struct SiteOptions: View {
         view.navigationDelegate = self
         view.allowsBackForwardNavigationGestures = true
         view.load(URLRequest(url:site.url))
+        if site.id == "qishui" || site.id == "douyin" { Passport.sync() }
     }
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -147,6 +171,7 @@ private struct SiteOptions: View {
     }
     func inspect(open: Bool = false) {
         guard ready, let url = view.url,site.permits(url), !Self.script.isEmpty else { return }
+        if site.id == "qishui" || site.id == "douyin" { Passport.sync() }
         generation += 1
         let expected = generation
         view.evaluateJavaScript(Self.script+"('\(site.id)',\(open))") { [weak self] value,_ in
@@ -157,7 +182,8 @@ private struct SiteOptions: View {
                 if (prefs.object(forKey:self.site.webKey) as? Date ?? .distantPast).timeIntervalSinceNow < -60 {
                     prefs.set(Date(),forKey:self.site.webKey)
                 }
-                self.status = "官网已登录 · 有效期由平台决定"
+                self.status = (self.site.id == "qishui" || self.site.id == "douyin")
+                    ? "官网已登录 · 登录态已同步给汽水解析" : "官网已登录 · 有效期由平台决定"
             case -1:
                 prefs.removeObject(forKey:self.site.webKey)
                 self.status = "请在官网完成登录 · 可双指缩放"
@@ -208,5 +234,20 @@ private struct SiteLogin: View {
             }
         }
         .onDisappear { model.close() }
+    }
+}
+
+/// 2.8.0：登录态同步——从 WKWebView 共享 Cookie 存储抽取抖音 passport 会话（需 WebKit，故放 UI 层）
+extension Passport {
+    static func sync() {
+        WKWebsiteDataStore.default().httpCookieStore.getAllCookies { cookies in
+            let joined = header(cookies.map { ($0.name, $0.value, $0.domain) })
+            guard !joined.isEmpty else { return }
+            let prefs = UserDefaults.standard
+            if prefs.string(forKey: "mdPassportCookie") != joined {
+                prefs.set(joined, forKey: "mdPassportCookie")
+                prefs.set(Date(), forKey: "mdPassportCookieAt")
+            }
+        }
     }
 }

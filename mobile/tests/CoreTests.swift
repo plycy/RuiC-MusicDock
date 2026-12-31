@@ -23,7 +23,9 @@ import Foundation
         precondition((try? API.url("file:///downloads/test.mp3")) == nil)
         let data = try Data(contentsOf:URL(fileURLWithPath:"../shared/accounts.json"))
         let sites = try MusicSite.load(data)
-        precondition(sites.count == 5)
+        precondition(sites.count == 7)
+        precondition(sites.contains { $0.id == "qishui" && $0.name == "汽水音乐" })
+        precondition(sites.contains { $0.id == "douyin" && $0.name == "抖音" })
         for s in sites {
             precondition(s.permits(s.url))
             for bad in ["http://music.163.com/","https://music.163.com.example.org/","https://user@music.163.com","file:///tmp/","https://evil.org/"] {
@@ -130,6 +132,18 @@ import Foundation
         if let tr = API.parse(9, [["songmid":"003aAYrm3GE0Ac","songname":"稻香","singer":[["name":"周杰伦"]],"interval":"223","albummid":"002J4IU20qr5cK"]], false).first {
             precondition(tr.sid == "003aAYrm3GE0Ac" && tr.title == "稻香" && tr.artist == "周杰伦" && tr.duration == 223)
         } else { preconditionFailure("QQ search parse failed") }
+        // 2.8.0 抖音 passport 登录态桥：域名白名单、Cookie 过滤去重、账号状态解析
+        precondition(Passport.match(domain: ".www.douyin.com") && Passport.match(domain: "qishui.com") && Passport.match(domain: ".snssdk.com"))
+        precondition(!Passport.match(domain: "douyin.com.evil.org") && !Passport.match(domain: "notdouyin.com") && !Passport.match(domain: "evil.org"))
+        let jar = [("sessionid","a",".douyin.com"),("sid_tt","b",".douyin.com"),("ttwid","c","www.douyin.com"),
+                   ("sessionid","d",".douyin.com"),("other","e",".douyin.com"),("x","y",".evil.org")]
+        precondition(Passport.header(jar) == "sessionid=d; sid_tt=b; ttwid=c")
+        precondition(Passport.header([]) == "")
+        let meVip: Object = ["status_code":0,"my_info":["nickname":"甲","is_vip":true,"vip_stage":"svip"]]
+        precondition(Passport.parseMe(meVip) == "甲 · 汽水会员（SVIP）")
+        let meFree: Object = ["status_code":0,"my_info":["nickname":"乙","is_vip":false]]
+        precondition(Passport.parseMe(meFree).contains("非会员"))
+        precondition(Passport.parseMe(["status_code":1000004,"my_info":[:]]).contains("未能核验"))
         print("MusicDock Swift core, account and folder tests passed")
     }
 }
