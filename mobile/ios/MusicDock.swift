@@ -288,7 +288,14 @@ struct Home: View {
                         }.accessibilityLabel("播放倍速，点按切换")
                     }
                     symbol(p.saved(p.current) == nil ? "arrow.down.to.line" : "checkmark","下载或管理") { save(p.current) }.foregroundColor(.gold)
-                    symbol("list.badge.plus","收藏到歌单") { pick([p.current]) }
+                    Button { pick([p.current]) } label: {
+                        HStack(spacing:3) {
+                            Image(systemName:"list.badge.plus").font(.system(size:13,weight:.semibold))
+                            Text("收藏到歌单").font(.caption.bold())
+                        }.padding(.horizontal,9).padding(.vertical,6)
+                         .background(Capsule().fill(Color.gold.opacity(0.22)))
+                         .foregroundColor(.gold)
+                    }.accessibilityLabel("收藏到歌单")
                     symbol("list.bullet","播放列表") { panel = .queue }
                 }
                 HStack {
@@ -438,7 +445,7 @@ struct Home: View {
                 }
                 Button("搜索音源") { panel = .sources }
                 NavigationLink { Accounts() } label: { Label("账号与登录",systemImage:"person.crop.circle") }
-                Text("音乐坞 2.6.0\n新增：全音源会员突破——网易云锁定曲经 gdstudio+Meting 双公共通道，QQ 音乐锁定曲经落月通道，酷我锁定曲经手机版/jiakong 通道；任一音源解析失败或只给试听片段，自动跨音源切换完整版；搜索音源增加 QQ 音乐（在音源设置勾选）。\n示例曲目首次播放从项目仓库读取。导入和下载的歌曲仅保存在应用内，卸载前请先导出。仅保存有权下载的内容。5sing 使用 HTTP，可在音源设置关闭。").font(.footnote).foregroundColor(.secondary)
+                Text("音乐坞 2.6.1\n新增：全音源会员突破——网易云锁定曲经 gdstudio+Meting 双公共通道，QQ 音乐锁定曲经落月通道，酷我锁定曲经手机版/jiakong 通道；任一音源解析失败或只给试听片段，自动跨音源切换完整版；搜索音源增加 QQ 音乐（在音源设置勾选）；「正在播放」页收藏按钮改为带文字的醒目金色胶囊。\n示例曲目首次播放从项目仓库读取。导入和下载的歌曲仅保存在应用内，卸载前请先导出。仅保存有权下载的内容。5sing 使用 HTTP，可在音源设置关闭。").font(.footnote).foregroundColor(.secondary)
             }
         case .sources:
             List(0..<10,id:\.self) { i in
