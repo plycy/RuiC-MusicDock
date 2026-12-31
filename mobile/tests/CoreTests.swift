@@ -73,6 +73,14 @@ import Foundation
         precondition(Folders.match(songA,in:[crossSource])?.file == "晴天.flac")
         precondition(Folders.match(Track(source:0,sid:"5",title:"晴天",artist:"陈奕迅"),in:[localCopy]) == nil)
         precondition(Folders.match(Track(source:0,sid:"",title:"  ",artist:""),in:[Track(source:1,sid:"",title:"",artist:"")]) == nil)
+        // 2.6.2 歌单加歌跨音源去重：同一首歌（歌名+歌手相同）来自不同音源视为重复
+        var f2 = [Folder]()
+        let m2 = Folders.create(&f2, "测试夹")!
+        precondition(Folders.add(&f2, m2.id, [Track(source:0,sid:"1",title:"晴天",artist:"周杰伦",duration:263)]) == 1)
+        precondition(Folders.add(&f2, m2.id, [Track(source:9,sid:"99",title:"晴天",artist:"周杰伦")]) == 0)
+        precondition(Folders.add(&f2, m2.id, [Track(source:0,sid:"77",title:"晴天",artist:"周杰伦  ")]) == 0)
+        precondition(Folders.add(&f2, m2.id, [Track(source:9,sid:"88",title:"夜曲",artist:"周杰伦")]) == 1)
+        precondition(f2[0].tracks.count == 2)
         // 2.4.0 跨源完整版兜底的候选过滤
         let base = Track(source:0,sid:"1",title:"晴天",artist:"周杰伦",duration:263)
         precondition(API.plausible(Track(source:9,sid:"x",title:"晴天",artist:"周杰伦",duration:265),against:base))

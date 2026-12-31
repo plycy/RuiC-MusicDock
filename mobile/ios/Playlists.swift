@@ -44,15 +44,19 @@ enum Folders {
         list.removeAll { $0.id == id }
     }
 
-    /// 加歌，按 Track.id 去重，返回实际新增数量
+    /// 加歌，按 Track.id 与「歌名+歌手」匹配键双重去重（同一首歌来自不同音源视为重复），返回实际新增数量
     @discardableResult
     static func add(_ list: inout [Folder], _ id: String, _ tracks: [Track]) -> Int {
         guard let i = list.firstIndex(where: { $0.id == id }) else { return 0 }
         var existing = Set(list[i].tracks.map { $0.id })
+        var keys = Set(list[i].tracks.map { matchKey($0) })
         var added = 0
-        for track in tracks where !existing.contains(track.id) {
+        for track in tracks {
+            let key = matchKey(track)
+            guard !existing.contains(track.id), !keys.contains(key) else { continue }
             list[i].tracks.append(track)
             existing.insert(track.id)
+            keys.insert(key)
             added += 1
         }
         return added

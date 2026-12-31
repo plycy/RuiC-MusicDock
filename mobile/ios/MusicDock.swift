@@ -445,7 +445,7 @@ struct Home: View {
                 }
                 Button("搜索音源") { panel = .sources }
                 NavigationLink { Accounts() } label: { Label("账号与登录",systemImage:"person.crop.circle") }
-                Text("音乐坞 2.6.1\n新增：全音源会员突破——网易云锁定曲经 gdstudio+Meting 双公共通道，QQ 音乐锁定曲经落月通道，酷我锁定曲经手机版/jiakong 通道；任一音源解析失败或只给试听片段，自动跨音源切换完整版；搜索音源增加 QQ 音乐（在音源设置勾选）；「正在播放」页收藏按钮改为带文字的醒目金色胶囊。\n示例曲目首次播放从项目仓库读取。导入和下载的歌曲仅保存在应用内，卸载前请先导出。仅保存有权下载的内容。5sing 使用 HTTP，可在音源设置关闭。").font(.footnote).foregroundColor(.secondary)
+                Text("音乐坞 2.6.2\n新增：全音源会员突破——网易云锁定曲经 gdstudio+Meting 双公共通道，QQ 音乐锁定曲经落月通道，酷我锁定曲经手机版/jiakong 通道；任一音源解析失败或只给试听片段，自动跨音源切换完整版；搜索音源增加 QQ 音乐（在音源设置勾选）；「正在播放」页收藏按钮改为带文字的醒目金色胶囊；收藏歌单时显示待加歌曲名、结果弹窗明确提示，同一首歌跨音源自动去重。\n示例曲目首次播放从项目仓库读取。导入和下载的歌曲仅保存在应用内，卸载前请先导出。仅保存有权下载的内容。5sing 使用 HTTP，可在音源设置关闭。").font(.footnote).foregroundColor(.secondary)
             }
         case .sources:
             List(0..<10,id:\.self) { i in
@@ -490,15 +490,20 @@ struct Home: View {
             List {
                 if folderPick {
                     Section {
-                        Text("把 \(folderAdd.count) 首加入歌单：点一个歌单名称")
+                        Text(folderAdd.count == 1
+                             ? "把《\(folderAdd[0].title)》· \(folderAdd[0].artist) 加入歌单：点一个歌单名称"
+                             : "把 \(folderAdd.count) 首加入歌单：点一个歌单名称")
                             .font(.caption).foregroundColor(.secondary)
                     }
                     Section {
                         ForEach(p.folders) { folder in
                             Button {
                                 let added = p.addToFolder(folder.id, folderAdd)
+                                let name = folder.name
+                                let what = folderAdd.count == 1 ? "《\(folderAdd[0].title)》" : "\(folderAdd.count) 首"
                                 folderPick = false; panel = nil
-                                p.message = added > 0 ? "已将 \(added) 首加入《\(folder.name)》" : "《\(folder.name)》里已经有这些歌了"
+                                let msg = added > 0 ? "已将\(what)加入《\(name)》" : "《\(name)》里已有\(what)"
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { p.message = msg }
                             } label: {
                                 HStack {
                                     Text(folder.name).foregroundColor(.white)
@@ -549,9 +554,11 @@ struct Home: View {
                 TextField("歌单名称，如：开车听",text:$newFolderName)
                 Button("创建") {
                     if let folder = p.createFolder(newFolderName), folderPick {
-                        let added = p.addToFolder(folder.id, folderAdd)
+                        p.addToFolder(folder.id, folderAdd)
+                        let what = folderAdd.count == 1 ? "《\(folderAdd[0].title)》" : "\(folderAdd.count) 首"
                         folderPick = false; panel = nil
-                        p.message = "已将 \(added) 首加入《\(folder.name)》"
+                        let msg = "已将\(what)加入《\(folder.name)》"
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { p.message = msg }
                     }
                 }
                 Button("取消",role:.cancel) {}
