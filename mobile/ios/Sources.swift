@@ -115,7 +115,7 @@ enum API {
                     "search.5sing.kugou.com":"http://5sing.kugou.com/","c.y.qq.com":"https://y.qq.com/",
                     "u.y.qq.com":"https://y.qq.com/","ccmixter.org":"https://ccmixter.org/","freemusicarchive.org":"https://freemusicarchive.org/"]
         if let ref = refs[address.host ?? ""] { r.setValue(ref, forHTTPHeaderField: "Referer") }
-        if address.host == "mobi.kuwo.cn" { r.setValue("okhttp/3.10.0", forHTTPHeaderField: "User-Agent") }
+        if address.host == "mobi.kuwo.cn" || address.host == "nmobi.kuwo.cn" { r.setValue("okhttp/3.10.0", forHTTPHeaderField: "User-Agent") }
         #if canImport(CryptoKit)
         if s.hasPrefix(jam) {
             let nonce = "0.\(UInt64.random(in: 1...UInt64.max))"
@@ -255,6 +255,7 @@ enum API {
                 if items.count >= 20 { break }
             }
             return Array(items.prefix(20))
+        case 9: rows = try await get("https://c.y.qq.com/soso/fcgi-bin/client_search_cp?format=json&w=\(q)&p=1&n=20").obj("data").obj("song").rows("list")
         default: return try await playlist(keyword)
         }
         return parse(src,rows,high)
@@ -313,6 +314,30 @@ enum API {
                         URLQueryItem(name:"id",value:sid),URLQueryItem(name:"quality",value:quality)]
         return c.url
     }
+    /// 2.6.0：gdstudio 公共接口——第三方服务器持有网易云登录态，可匿名解析会员锁定曲的整曲（br: 128/320/740/999）
+    static func gdstudioURL(_ id: String, _ br: Int) -> URL? {
+        var c = URLComponents(string: "https://music-api.gdstudio.xyz/api.php")
+        c?.queryItems = [URLQueryItem(name:"types",value:"url"),URLQueryItem(name:"source",value:"netease"),
+                         URLQueryItem(name:"id",value:id),URLQueryItem(name:"br",value:String(br))]
+        return c?.url
+    }
+    /// 2.6.0：落月接口——QQ 音乐会员公共通道（quality: 6=128k、8=320k、10=FLAC、14=臻品母带）
+    static func vkeysURL(_ mid: String, _ quality: Int) -> URL? {
+        var c = URLComponents(string: "https://api.vkeys.cn/music/tencent/song/link")
+        c?.queryItems = [URLQueryItem(name:"mid",value:mid),URLQueryItem(name:"quality",value:String(quality))]
+        return c?.url
+    }
+    /// 2.6.0：酷我响应验收——rid 一致（或为空）；bitrate=1 为试听片段标记；双方时长已知时返回不得短于元数据七成
+    static func kuwoAcceptable(_ d: Object, _ t: Track) -> Bool {
+        let rid = d.str("rid")
+        guard rid.isEmpty || rid == t.sid else { return false }
+        guard (Double(d.str("bitrate")) ?? 0) > 1 else { return false }
+        if t.duration > 0 {
+            let dur = Double(d.str("duration")) ?? 0
+            guard dur > 0, dur > Double(t.duration) * 0.7 else { return false }
+        }
+        return true
+    }
     static func resolve(_ t: Track, _ high: Bool) async throws -> URL {
         let id = encoded(t.sid)
         switch t.source {
@@ -324,14 +349,36 @@ enum API {
                    row["freeTrialInfo"] == nil || row["freeTrialInfo"] is NSNull, let target = try? url(row.str("url")) { return target }
                 try Task.checkCancellation()
             }
-            // 2.5.0：全档被会员锁定——改经 Meting 公共 VIP 服务解析整曲（无损优先给无损，否则极高；
-            // 播放端仍有试听探测与跨源兜底双保险，Meting 失效不会比原来更差）
+            // 2.6.0：全档被会员锁定——先试 gdstudio 公共接口（响应自带 size/br，按估算时长验真才采用），
+            // 再 Meting 公共 VIP 服务，外链兜底；播放端仍有试听探测与跨源兜底双保险
+            for br in high ? [740, 320, 128] : [320, 128] {
+                if let u = gdstudioURL(id, br), let d = try? await get(u.absoluteString) {
+                    let link = d.str("url")
+                    let size = Double(d.str("size")) ?? 0, rate = max(Double(d.str("br")) ?? 1, 1)
+                    if !link.isEmpty, size > 0, t.duration <= 0 || size * 8 / rate / 1000 > Double(t.duration) * 0.7,
+                       let target = try? url(link) { return target }
+                }
+                try Task.checkCancellation()
+            }
             if let u = metingURL(id, high ? "lossless" : "exhigh") { return u }
             return try url("https://music.163.com/song/media/outer/url?id=\(id).mp3")
         case 1:
+            // 2.6.0：主通道音质阶梯；bitrate=1 试听片段与别名 rid 由 kuwoAcceptable 统一拒收（原来只拒别名 rid）
             for br in high ? ["2000kflac","320kmp3","128kmp3"] : ["320kmp3","128kmp3"] {
-                let d = try await get("https://mobi.kuwo.cn/mobi.s?f=web&source=kwplayer_ar_5.1.0.0_B_jiakong_vh.apk&type=convert_url_with_sign&br=\(br)&rid=\(id)").obj("data")
-                if (d.str("rid").isEmpty || d.str("rid") == t.sid), let target = try? url(d.str("url")) { return target }
+                if let d = try? await get("https://mobi.kuwo.cn/mobi.s?f=web&source=kwplayer_ar_5.1.0.0_B_jiakong_vh.apk&type=convert_url_with_sign&br=\(br)&rid=\(id)"),
+                   kuwoAcceptable(d.obj("data"), t), let target = try? url(d.obj("data").str("url")) { return target }
+                try Task.checkCancellation()
+            }
+            // 2.6.0：公共通道变体——主通道被会员锁定时，nmobi 手机版与 jiakong 短通道仍可取整曲；OGG 格式不采（iOS 兼容存疑），留给跨源兜底
+            let variants = [("https://nmobi.kuwo.cn/mobi.s?f=web&user=0&source=kwplayerhd_ar_4.3.0.8_tianbao_T1A_qirui.apk&type=convert_url_with_sign&rid=\(id)&br=320kmp3","url"),
+                            ("https://mobi.kuwo.cn/mobi.s?f=web&rid=\(id)&br=2000kflac&source=jiakong&type=convert_url_with_sign&surl=1","surl"),
+                            ("https://nmobi.kuwo.cn/mobi.s?f=web&user=0&source=kwplayerhd_ar_4.3.0.8_tianbao_T1A_qirui.apk&type=convert_url_with_sign&rid=\(id)&br=2000kflac","url")]
+            for (u, key) in variants {
+                if let d = try? await get(u) {
+                    let data = d.obj("data")
+                    if data.str("format") != "ogg", kuwoAcceptable(data, t), let target = try? url(data.str(key)) { return target }
+                }
+                try Task.checkCancellation()
             }
         case 2: return try await url(get(five+"getSongUrl"+fiveQuery(t)).obj("data").str("squrl","squrl_backup","hqurl","hqurl_backup","lqurl"))
         case 6:
@@ -346,10 +393,18 @@ enum API {
                 let param: Object = ["guid":"10000","songmid":[t.sid],"songtype":[0],"uin":"0","loginflag":1,"platform":"20","filename":[prefix+t.sid+t.sid+".mp3"]]
                 let req: Object = ["req_0":["module":"vkey.GetVkeyServer","method":"CgiGetVkey","param":param] as Object]
                 let payload = String(decoding: try JSONSerialization.data(withJSONObject:req), as: UTF8.self)
-                let obj = try await get("https://u.y.qq.com/cgi-bin/musicu.fcg?format=json&data="+encoded(payload)).obj("req_0").obj("data")
+                guard let obj = try? await get("https://u.y.qq.com/cgi-bin/musicu.fcg?format=json&data="+encoded(payload)).obj("req_0").obj("data") else { continue }
                 let path = obj.rows("midurlinfo").first?.str("purl") ?? ""
                 let root = (obj["sip"] as? [String])?.first ?? ""
                 if !path.isEmpty { return try url(path.hasPrefix("http") ? path : root+path) }
+            }
+            // 2.6.0：官方 vkey 空 purl（会员锁定）——试落月公共接口；文件名含 RS01/RS02 的为 60 秒试听，拒收
+            for quality in high ? [10,8,6] : [8,6] {
+                guard let u = vkeysURL(t.sid, quality), let d = try? await get(u.absoluteString) else { continue }
+                let link = d.str("url").isEmpty ? d.obj("data").str("url","link") : d.str("url")
+                guard !link.isEmpty, !link.contains("RS01"), !link.contains("RS02") else { continue }
+                if let target = try? url(link) { return target }
+                try Task.checkCancellation()
             }
         default: return try url(t.link)
         }

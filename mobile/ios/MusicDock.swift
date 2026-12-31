@@ -438,10 +438,10 @@ struct Home: View {
                 }
                 Button("搜索音源") { panel = .sources }
                 NavigationLink { Accounts() } label: { Label("账号与登录",systemImage:"person.crop.circle") }
-                Text("音乐坞 2.5.0\n新增：播放页一键收藏到歌单；会员试听突破——网易云歌曲被会员锁定时经公共 VIP 服务解析整曲，遇 30/45 秒试听片段自动跨音源切换完整版；音质阶梯扩档自动降档。\n示例曲目首次播放从项目仓库读取。导入和下载的歌曲仅保存在应用内，卸载前请先导出。仅保存有权下载的内容。5sing 使用 HTTP，可在音源设置关闭。").font(.footnote).foregroundColor(.secondary)
+                Text("音乐坞 2.6.0\n新增：全音源会员突破——网易云锁定曲经 gdstudio+Meting 双公共通道，QQ 音乐锁定曲经落月通道，酷我锁定曲经手机版/jiakong 通道；任一音源解析失败或只给试听片段，自动跨音源切换完整版；搜索音源增加 QQ 音乐（在音源设置勾选）。\n示例曲目首次播放从项目仓库读取。导入和下载的歌曲仅保存在应用内，卸载前请先导出。仅保存有权下载的内容。5sing 使用 HTTP，可在音源设置关闭。").font(.footnote).foregroundColor(.secondary)
             }
         case .sources:
-            List(0..<9,id:\.self) { i in
+            List(0..<10,id:\.self) { i in
                 Toggle(Track.names[i],isOn:Binding(get:{ sources & (1<<i) != 0 },set:{ on in
                     let next = on ? sources | (1<<i) : sources & ~(1<<i)
                     if next != 0 { sources = next }

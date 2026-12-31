@@ -188,7 +188,7 @@ final class Player: ObservableObject {
     func search(_ text: String, mask: Int) {
         let word = text.trimmingCharacters(in:.whitespacesAndNewlines)
         guard !word.isEmpty else { message = "请输入歌曲、歌手或公开歌单链接"; return }
-        let ids = (word.lowercased().hasPrefix("https://") || word.lowercased().hasPrefix("http://")) ? [9] : (0..<9).filter { mask & (1 << $0) != 0 }
+        let ids = (word.lowercased().hasPrefix("https://") || word.lowercased().hasPrefix("http://")) ? [9] : (0..<10).filter { mask & (1 << $0) != 0 }
         guard !ids.isEmpty else { message = "至少选择一个音源"; return }
         searches?.cancel()
         results = []; pending = ids.count; errors = 0; tab = 1
@@ -328,7 +328,14 @@ final class Player: ObservableObject {
             do {
                 let location: URL
                 if item.file.isEmpty {
-                    var picked = try await API.resolve(item, lossless)
+                    var picked: URL
+                    do { picked = try await API.resolve(item, lossless) }
+                    catch {
+                        // 2.6.0：主源解析失败（如 QQ 会员锁定空 purl、酷我全通道拒收）——同样跨源找完整版
+                        guard [0, 1, 2, 9].contains(item.source), let alt = await fullVersion(of: item, lossless) else { throw error }
+                        picked = alt.1
+                        message = "主源不可用，已从\(alt.0.label)切换完整版"
+                    }
                     // 2.4.0：主源给出会员试听片段（实际时长不足元数据八成）时，自动切其他音源的完整版
                     if [0, 1, 2, 9].contains(item.source), item.duration >= 30,
                        let dur = await Self.probeDuration(picked), dur > 5, dur < Double(item.duration) * 0.8,

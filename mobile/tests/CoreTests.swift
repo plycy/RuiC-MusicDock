@@ -84,6 +84,26 @@ import Foundation
             precondition(mu.scheme == "https" && mu.host == "meting.liveling.top" && mu.path == "/api")
             precondition(mu.absoluteString.contains("server=netease") && mu.absoluteString.contains("id=12345") && mu.absoluteString.contains("quality=exhigh"))
         } else { preconditionFailure("metingURL returned nil") }
+        // 2.6.0 gdstudio / 落月接口地址构造
+        if let gu = API.gdstudioURL("25727803", 320) {
+            precondition(gu.scheme == "https" && gu.host == "music-api.gdstudio.xyz" && gu.path == "/api.php")
+            precondition(gu.absoluteString.contains("types=url") && gu.absoluteString.contains("source=netease") && gu.absoluteString.contains("id=25727803") && gu.absoluteString.contains("br=320"))
+        } else { preconditionFailure("gdstudioURL returned nil") }
+        if let vu = API.vkeysURL("003aAYrm3GE0Ac", 8) {
+            precondition(vu.scheme == "https" && vu.host == "api.vkeys.cn")
+            precondition(vu.absoluteString.contains("mid=003aAYrm3GE0Ac") && vu.absoluteString.contains("quality=8"))
+        } else { preconditionFailure("vkeysURL returned nil") }
+        // 2.6.0 酷我响应验收
+        let kt = Track(source:1, sid:"484266282", title:"修炼爱情", artist:"林俊杰", duration:172)
+        precondition(API.kuwoAcceptable(["rid":"484266282","bitrate":"320","duration":"172"], kt))
+        precondition(API.kuwoAcceptable(["rid":"","bitrate":"100","duration":"172"], kt))
+        precondition(!API.kuwoAcceptable(["rid":"484266282","bitrate":"1","duration":"6"], kt))
+        precondition(!API.kuwoAcceptable(["rid":"399760698","bitrate":"320","duration":"172"], kt))
+        precondition(!API.kuwoAcceptable(["rid":"484266282","bitrate":"100","duration":"30"], kt))
+        // 2.6.0 QQ 搜索结果解析（client_search_cp 字段）
+        if let tr = API.parse(9, [["songmid":"003aAYrm3GE0Ac","songname":"稻香","singer":[["name":"周杰伦"]],"interval":"223","albummid":"002J4IU20qr5cK"]], false).first {
+            precondition(tr.sid == "003aAYrm3GE0Ac" && tr.title == "稻香" && tr.artist == "周杰伦" && tr.duration == 223)
+        } else { preconditionFailure("QQ search parse failed") }
         print("MusicDock Swift core, account and folder tests passed")
     }
 }
