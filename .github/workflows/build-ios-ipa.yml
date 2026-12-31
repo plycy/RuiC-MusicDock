@@ -30,6 +30,6 @@ jobs:
           tag_name: ios-build-${{ github.run_number }}
           name: iOS build ${{ github.run_number }}
           files: |
-            MusicDock-2.6.2-unsigned.ipa
+            MusicDock-*-unsigned.ipa
             build.log
           fail_on_unmatched_files: false
