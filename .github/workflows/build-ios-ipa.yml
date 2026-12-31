@@ -21,8 +21,8 @@ jobs:
           app=build/Build/Products/Release-iphoneos/MusicDock.app
           test -f "$app/MusicDock"
           mkdir -p Payload && cp -R "$app" Payload/
-          zip -qry MusicDock-2.6.2-unsigned.ipa Payload
-          ls -lh MusicDock-2.6.2-unsigned.ipa
+          zip -qry MusicDock-2.7.0-unsigned.ipa Payload
+          ls -lh MusicDock-2.7.0-unsigned.ipa
       - name: Publish release
         if: always()
         uses: softprops/action-gh-release@v2

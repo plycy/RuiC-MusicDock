@@ -38,7 +38,7 @@ func encoded(_ text: String) -> String {
 }
 
 struct Track: Identifiable, Codable, Hashable {
-    static let names = ["网易云","酷我","5sing","Audius","ccMixter","维基共享","Jamendo","FMA","互联网档案馆","QQ 音乐","本地","示例"]
+    static let names = ["网易云","酷我","5sing","Audius","ccMixter","维基共享","Jamendo","FMA","互联网档案馆","QQ 音乐","本地","示例","汽水音乐"]
     let source: Int
     let sid: String
     var title: String
@@ -208,6 +208,11 @@ enum API {
             case 9:
                 id = r.str("songmid"); name = r.str("songname","name"); artist = r.names("singer"); sec = seconds(r.str("interval"))
                 if !r.str("albummid").isEmpty { cover = "https://y.gtimg.cn/music/photo_new/T002R300x300M000\(r.str("albummid")).jpg" }
+            case 12:
+                // 2.7.0：汽水音乐——火山引擎车机通道（item_id/title/author_info.name/cover_url/duration 秒）
+                id = r.str("item_id"); name = r.str("title")
+                artist = r.obj("author_info").str("name")
+                cover = r.str("cover_url"); sec = seconds(r.str("duration"))
             default: return nil
             }
             guard !id.isEmpty, seen.insert(id).inserted else { return nil }
@@ -256,6 +261,23 @@ enum API {
             }
             return Array(items.prefix(20))
         case 9: rows = try await get("https://c.y.qq.com/soso/fcgi-bin/client_search_cp?format=json&w=\(q)&p=1&n=20").obj("data").obj("song").rows("list")
+        case 12:
+            // 2.7.0：汽水音乐——粘贴分享短链/完整链接时跟随重定向取 track_id 直解；关键词走火山引擎车机搜索（匿名）
+            let lower = keyword.lowercased()
+            if lower.hasPrefix("https://") || lower.hasPrefix("http://") {
+                let (_, resp) = try await session.data(for: URLRequest(url: try url(keyword)))
+                let final = resp.url?.absoluteString ?? keyword
+                var tid = ""
+                if let r = final.range(of: "track_id=") { tid = String(final[r.upperBound...].prefix(while: { $0.isNumber })) }
+                if tid.isEmpty { tid = String(keyword.filter { $0.isNumber }.prefix(19)) }
+                guard !tid.isEmpty else { throw URLError(.badURL) }
+                let det = try await get("https://api-vehicle.volcengine.com/v2/custom/contents?sources=qishui&need_author=true&need_ugc=true&item_ids=" + tid)
+                let row = det.obj("data").rows("list").first ?? [:]
+                guard !row.str("item_id").isEmpty else { throw URLError(.resourceUnavailable) }
+                return parse(12, [row], high)
+            }
+            let res = try await get("https://api-vehicle.volcengine.com/v2/search/type?keyword=\(q)&search_type=music&limit=20&search_source=qishui")
+            rows = res.obj("data").rows("list").filter { $0.str("media_type").isEmpty || $0.str("media_type") == "music" }
         default: return try await playlist(keyword)
         }
         return parse(src,rows,high)
@@ -313,6 +335,45 @@ enum API {
         c.queryItems = [URLQueryItem(name:"server",value:"netease"),URLQueryItem(name:"type",value:"url"),
                         URLQueryItem(name:"id",value:sid),URLQueryItem(name:"quality",value:quality)]
         return c.url
+    }
+    /// 2.7.0：汽水音乐 h5 track_v2 网页参数通道——aid=8478 渠道可过风控（aid=386088 应用参数被拒「应用版本有风险」）
+    static func qishuiTrackURL(_ host: String) -> URL? {
+        var c = URLComponents()
+        c.scheme = "https"; c.host = host; c.path = "/luna/h5/track_v2"
+        c.queryItems = [URLQueryItem(name:"aid",value:"8478"),URLQueryItem(name:"channel",value:"appstore"),
+                        URLQueryItem(name:"device_id",value:"1100210274091033"),URLQueryItem(name:"device_platform",value:"web"),
+                        URLQueryItem(name:"os",value:"web"),URLQueryItem(name:"version_name",value:"1.0.0"),
+                        URLQueryItem(name:"tz_name",value:"Asia/Shanghai"),URLQueryItem(name:"tz_offset",value:"28800")]
+        return c.url
+    }
+    /// 2.7.0：JSON POST——汽水官方接口带 Luna UA 与 X-Argus/x-common-params-v2 头；第三方解密代理用普通 JSON
+    static func postJSON(_ s: String, _ body: String, luna: Bool) async throws -> Object {
+        var r = URLRequest(url: try url(s))
+        r.httpMethod = "POST"
+        r.setValue("application/json; charset=UTF-8", forHTTPHeaderField: "Content-Type")
+        if luna {
+            r.setValue("com.luna.music/100159040 (Linux; U; Android 11; zh_CN; Cronet/TTNetVersion:dd1b0931 2024-06-28 QuicVersion:d299248d 2024-04-09)", forHTTPHeaderField: "User-Agent")
+            r.setValue("=", forHTTPHeaderField: "X-Argus")
+            r.setValue("channel=appstore&aid=8478&device_id=1100210274091033", forHTTPHeaderField: "x-common-params-v2")
+        } else {
+            r.setValue("MusicDock/2.1 (https://github.com/HRuiCcc/RuiC-MusicDock)", forHTTPHeaderField: "User-Agent")
+        }
+        r.httpBody = Data(body.utf8)
+        let (data, response) = try await session.data(for: r)
+        guard (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 4*1024*1024 else { throw URLError(.badServerResponse) }
+        return (try? json(data)) as? Object ?? [:]
+    }
+    /// 2.7.0：汽水响应验收——解析 track_player.video_model（嵌套 JSON 字符串），取 video_list 直链；
+    /// 免费曲得整曲流，会员曲匿名只得 30 秒试听（播放端探测时长后跨源兜底整曲）
+    static func qishuiStreams(_ d: Object) -> [(link: String, streamDur: Double, metaDur: Double)] {
+        let metaDur = (Double(d.obj("track").str("duration")) ?? 0) / 1000
+        guard let vmData = d.obj("track_player").str("video_model").data(using: .utf8),
+              let vm = (try? json(vmData)) as? Object else { return [] }
+        let streamDur = Double(vm.str("video_duration")) ?? 0
+        return vm.rows("video_list").compactMap { e -> (String, Double, Double)? in
+            let link = e.str("main_url").isEmpty ? e.str("backup_url") : e.str("main_url")
+            return link.isEmpty ? nil : (link, streamDur, metaDur)
+        }
     }
     /// 2.6.0：gdstudio 公共接口——第三方服务器持有网易云登录态，可匿名解析会员锁定曲的整曲（br: 128/320/740/999）
     static func gdstudioURL(_ id: String, _ br: Int) -> URL? {
@@ -406,6 +467,39 @@ enum API {
                 if let target = try? url(link) { return target }
                 try Task.checkCancellation()
             }
+        case 12:
+            // 2.7.0：汽水音乐——h5 track_v2 网页通道匿名取流：免费曲整曲直接返回；
+            // 会员曲匿名只有 30 秒试听，作为兜底返回，由播放端探测时长后跨源切换完整版
+            var preview: URL?
+            for host in ["api5-lq.qishui.com", "api.qishui.com"] {
+                guard let u = qishuiTrackURL(host) else { continue }
+                let body = "{\"track_id\":\"\(t.sid)\",\"media_type\":\"track\",\"queue_type\":\"search_one_track\",\"scene_name\":\"search\"}"
+                guard let d = try? await postJSON(u.absoluteString, body, luna: true) else { continue }
+                for s in qishuiStreams(d) {
+                    guard let target = try? url(s.link) else { continue }
+                    if s.metaDur <= 0 || s.streamDur > s.metaDur * 0.8 { return target }
+                    preview = preview ?? target
+                }
+                try Task.checkCancellation()
+            }
+            // vsaa 公共 VIP 通道（当前 404，服务恢复即生效）；ekey 加密流走官方解密代理
+            for level in high ? ["lossless","high","standard"] : ["high","standard"] {
+                guard let u = URL(string: "https://api.vsaa.cn/api/music.qishui.vip?act=song&id=\(encoded(t.sid))&level=\(level)") else { continue }
+                guard let d = try? await get(u.absoluteString) else { continue }
+                for row in d.rows("data") {
+                    let link = row.str("url"); guard !link.isEmpty else { continue }
+                    if row.str("ekey").isEmpty {
+                        if let target = try? url(link) { return target }
+                    } else {
+                        let pb = "{\"url\":\"\(link.replacingOccurrences(of:"\"",with:"\\\""))\",\"key\":\"\(row.str("ekey"))\",\"filename\":\"song\",\"ext\":\"aac\"}"
+                        if let d2 = try? await postJSON("https://proxy.qishui.vsaa.cn/qishui/proxy", pb, luna: false),
+                           (Double(d2.str("code")) ?? 0) == 200, let target = try? url(d2.str("url")) { return target }
+                    }
+                }
+                try Task.checkCancellation()
+            }
+            if let preview { return preview }
+            throw URLError(.resourceUnavailable)
         default: return try url(t.link)
         }
         throw URLError(.resourceUnavailable)
@@ -426,6 +520,10 @@ enum API {
         case 11:
             if let u = Bundle.main.url(forResource:"tide",withExtension:"lrc") { return try String(contentsOf:u,encoding:.utf8) }
             return ""
+        case 12:
+            // 2.7.0：汽水歌词走火山引擎内容接口（逐字时间轴 LRC，Verse.parse 兼容）
+            let d = try await get("https://api-vehicle.volcengine.com/v2/custom/contents?sources=qishui&need_author=true&need_ugc=true&item_ids=" + id)
+            return d.obj("data").rows("list").first?.obj("lyric_info").str("lyric_text") ?? ""
         default: return ""
         }
     }

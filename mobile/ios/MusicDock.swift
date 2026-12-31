@@ -77,6 +77,8 @@ struct Home: View {
     @State private var renameFolder: Folder?
     @State private var renameText = ""
     @State private var deleteFolder: Folder?
+    //—— 2.7.0：曲库页直接显示歌单胶囊，点开即详情 ——//
+    @State private var viewedFolder: Folder?
     @FocusState private var keyboard: Bool
 
     private var shown: [Track] {
@@ -108,13 +110,13 @@ struct Home: View {
         panel = .folders
     }
     /// 2.3.0 改进：歌单详情——播放全部/单曲播放/移出歌单；已下载歌曲标「已下载」
-    @ViewBuilder private func folderDetail(_ folder: Folder) -> some View {
+    @ViewBuilder private func folderDetail(_ folder: Folder, onClose: (() -> Void)? = nil) -> some View {
         let tracks = p.folders.first { $0.id == folder.id }?.tracks ?? folder.tracks
         VStack(spacing:0) {
             HStack(spacing:10) {
                 Button {
                     guard !tracks.isEmpty else { return }
-                    p.play(tracks,0); panel = nil; change(0)
+                    p.play(tracks,0); panel = nil; onClose?(); change(0)
                 } label: {
                     Label("播放全部",systemImage:"play.fill")
                         .font(.subheadline.bold())
@@ -125,12 +127,15 @@ struct Home: View {
                 .disabled(tracks.isEmpty)
                 Spacer()
                 Text("\(tracks.count) 首").font(.caption).foregroundColor(.secondary)
+                if let onClose {
+                    symbol("xmark.circle.fill","关闭",size:20) { onClose() }
+                }
             }.padding(.horizontal,16).padding(.vertical,8)
             List {
                 ForEach(tracks) { t in
                     HStack(spacing:10) {
                         Button {
-                            p.play(tracks,tracks.firstIndex { $0.id == t.id } ?? 0); panel = nil; change(0)
+                            p.play(tracks,tracks.firstIndex { $0.id == t.id } ?? 0); panel = nil; onClose?(); change(0)
                         } label: {
                             HStack(spacing:10) {
                                 Artwork(song:t)
@@ -194,6 +199,20 @@ struct Home: View {
                 .alert("音乐坞",isPresented:Binding(get:{auth.message != nil},set:{ if !$0 { auth.message = nil } })) {
                     Button("知道了",role:.cancel) {}
                 } message: { Text(auth.message ?? "") }
+        }
+        .sheet(item:$viewedFolder) { folder in
+            NavigationStack {
+                folderDetail(folder) { viewedFolder = nil }
+                    .navigationTitle(folder.name).navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement:.confirmationAction) { Button("完成") { viewedFolder = nil } } }
+            }.presentationDetents([.medium,.large]).preferredColorScheme(.dark)
+        }
+        .onAppear {
+            // 2.7.0：老用户自动勾选汽水音乐音源（一次性迁移，新用户默认即含）
+            if !UserDefaults.standard.bool(forKey:"md270qishui") {
+                sources |= 1 << 12
+                UserDefaults.standard.set(true,forKey:"md270qishui")
+            }
         }
         .onChange(of:auth.message) { value in
             if panel == nil, let value { p.message = value; auth.message = nil }
@@ -335,6 +354,13 @@ struct Home: View {
                 HStack {
                     Image(systemName:"magnifyingglass").foregroundColor(.ice)
                     TextField("歌曲、歌手或歌单链接",text:$query).focused($keyboard).onSubmit(runSearch).submitLabel(.search)
+                    // 2.7.0：一键清除搜索框全部内容
+                    if !query.isEmpty {
+                        Button { query = "" } label: {
+                            Image(systemName:"xmark.circle.fill").font(.system(size:18)).foregroundColor(.secondary)
+                                .frame(width:34,height:34).contentShape(Rectangle())
+                        }.accessibilityLabel("一键清除")
+                    }
                     Button("搜索",action:runSearch).font(.subheadline.bold()).foregroundColor(.ink)
                         .padding(.horizontal,16).frame(height:40).background(Color.gold,in:Capsule())
                 }.padding(.leading,14).padding(7).glass(20)
@@ -346,7 +372,33 @@ struct Home: View {
                 }.font(.subheadline).padding(.vertical,5)
             }
             if p.tab == 2 {
-                TextField("筛选曲库",text:$filter).focused($keyboard).padding(12).glass(16)
+                HStack(spacing:8) {
+                    TextField("筛选曲库",text:$filter).focused($keyboard)
+                    // 2.7.0：一键清除筛选内容
+                    if !filter.isEmpty {
+                        Button { filter = "" } label: {
+                            Image(systemName:"xmark.circle.fill").font(.system(size:17)).foregroundColor(.secondary)
+                        }.accessibilityLabel("一键清除")
+                    }
+                }.padding(.horizontal,12).padding(.vertical,11).glass(16)
+                // 2.7.0：曲库页直接列出全部歌单，点开即详情
+                if !p.folders.isEmpty {
+                    ScrollView(.horizontal,showsIndicators:false) {
+                        HStack(spacing:8) {
+                            ForEach(p.folders) { folder in
+                                Button { viewedFolder = folder } label: {
+                                    HStack(spacing:5) {
+                                        Image(systemName:"music.note.list").font(.caption2)
+                                        Text(folder.name).font(.caption.bold()).lineLimit(1)
+                                        Text("\(folder.tracks.count)").font(.caption2).opacity(0.7)
+                                    }.foregroundColor(.white)
+                                     .padding(.horizontal,10).padding(.vertical,7)
+                                     .background(Capsule().fill(Color.white.opacity(0.09)))
+                                }
+                            }
+                        }.padding(.vertical,2)
+                    }
+                }
             }
             HStack {
                 if p.tab == 1 && !p.results.isEmpty && !batch {
@@ -445,10 +497,10 @@ struct Home: View {
                 }
                 Button("搜索音源") { panel = .sources }
                 NavigationLink { Accounts() } label: { Label("账号与登录",systemImage:"person.crop.circle") }
-                Text("音乐坞 2.6.2\n新增：全音源会员突破——网易云锁定曲经 gdstudio+Meting 双公共通道，QQ 音乐锁定曲经落月通道，酷我锁定曲经手机版/jiakong 通道；任一音源解析失败或只给试听片段，自动跨音源切换完整版；搜索音源增加 QQ 音乐（在音源设置勾选）；「正在播放」页收藏按钮改为带文字的醒目金色胶囊；收藏歌单时显示待加歌曲名、结果弹窗明确提示，同一首歌跨音源自动去重。\n示例曲目首次播放从项目仓库读取。导入和下载的歌曲仅保存在应用内，卸载前请先导出。仅保存有权下载的内容。5sing 使用 HTTP，可在音源设置关闭。").font(.footnote).foregroundColor(.secondary)
+                Text("音乐坞 2.7.0\n新增：汽水音乐音源——免费曲匿名播整曲、会员曲自动跨音源切完整版，歌词同步，粘贴汽水分享链接可直解；「曲库」页直接列出全部歌单，点歌单胶囊即播；搜索框与筛选框一键清除。\n上一版：全音源会员突破（网易云/QQ/酷我锁定曲自动切完整版），收藏歌单显示歌名与明确结果提示。\n示例曲目首次播放从项目仓库读取。导入和下载的歌曲仅保存在应用内，卸载前请先导出。仅保存有权下载的内容。5sing 使用 HTTP，可在音源设置关闭。").font(.footnote).foregroundColor(.secondary)
             }
         case .sources:
-            List(0..<10,id:\.self) { i in
+            List([0,1,2,3,4,5,6,7,8,9,12],id:\.self) { i in
                 Toggle(Track.names[i],isOn:Binding(get:{ sources & (1<<i) != 0 },set:{ on in
                     let next = on ? sources | (1<<i) : sources & ~(1<<i)
                     if next != 0 { sources = next }

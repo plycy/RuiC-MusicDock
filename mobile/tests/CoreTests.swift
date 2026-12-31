@@ -81,6 +81,24 @@ import Foundation
         precondition(Folders.add(&f2, m2.id, [Track(source:0,sid:"77",title:"晴天",artist:"周杰伦  ")]) == 0)
         precondition(Folders.add(&f2, m2.id, [Track(source:9,sid:"88",title:"夜曲",artist:"周杰伦")]) == 1)
         precondition(f2[0].tracks.count == 2)
+        // 2.7.0 汽水音乐：搜索解析（火山引擎车机通道字段）、响应验收、通道地址构造
+        let qsRows: [Object] = [["item_id": "6696534426169378817", "title": "布拉格广场", "media_type": "music",
+                                 "duration": 294, "cover_url": "https://p6-luna.douyinpic.com/x.jpg",
+                                 "author_info": ["name": "蔡依林/周杰伦"]] as [String: Any]]
+        let qs = API.parse(12, qsRows, false)
+        precondition(qs.count == 1 && qs[0].source == 12 && qs[0].sid == "6696534426169378817")
+        precondition(qs[0].title == "布拉格广场" && qs[0].artist == "蔡依林/周杰伦" && qs[0].duration == 294)
+        precondition(API.parse(12, [["title": "无ID行"]], false).isEmpty)
+        let vmJSON = "{\"video_duration\":30.001,\"video_list\":[{\"main_url\":\"https://v11-luna.douyinvod.com/a.m4a\",\"video_meta\":{\"size\":487314}}]}"
+        let qsFixture: Object = ["track": ["duration": 294600], "track_player": ["video_model": vmJSON]]
+        let streams = API.qishuiStreams(qsFixture)
+        precondition(streams.count == 1 && streams[0].link == "https://v11-luna.douyinvod.com/a.m4a")
+        precondition(abs(streams[0].metaDur - 294.6) < 0.01 && abs(streams[0].streamDur - 30.001) < 0.001)
+        precondition(API.qishuiStreams(["track": ["duration": 294600]]).isEmpty)
+        if let qu = API.qishuiTrackURL("api5-lq.qishui.com") {
+            precondition(qu.path == "/luna/h5/track_v2" && qu.absoluteString.contains("aid=8478"))
+        } else { preconditionFailure("qishuiTrackURL returned nil") }
+        precondition(Track.names.count == 13 && Track.names[12] == "汽水音乐")
         // 2.4.0 跨源完整版兜底的候选过滤
         let base = Track(source:0,sid:"1",title:"晴天",artist:"周杰伦",duration:263)
         precondition(API.plausible(Track(source:9,sid:"x",title:"晴天",artist:"周杰伦",duration:265),against:base))
