@@ -41,13 +41,13 @@ struct FilterEngine {
             ])
         }
 
-        // 暗角
+        // 暗角（CIVignetteEffect：支持 inputCenter，半径为像素单位；CIVignette 无 inputCenter 键，传之即崩）
         if preset.vignette > 0.001 {
             let extent = out.extent
-            out = out.applyingFilter("CIVignette", parameters: [
+            out = out.applyingFilter("CIVignetteEffect", parameters: [
                 "inputCenter": CIVector(x: extent.midX, y: extent.midY),
-                "inputRadius": min(extent.width, extent.height) * 0.75,
-                kCIInputIntensityKey: preset.vignette * 3,
+                "inputRadius": min(min(extent.width, extent.height) * 0.75, 2000),
+                kCIInputIntensityKey: min(max(preset.vignette * 3, -1), 1),
             ])
         }
 
