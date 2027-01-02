@@ -24,31 +24,31 @@ struct FilterEngine {
         var out = image
 
         // 饱和度 / 对比度 / 亮度（黑白靠 saturation = 0 实现）
-        if let c = out.applyingFilter("CIColorControls", parameters: [
+        out = out.applyingFilter("CIColorControls", parameters: [
             kCIInputSaturationKey: preset.saturation,
             kCIInputContrastKey: preset.contrast,
             kCIInputBrightnessKey: preset.brightness,
-        ]) { out = c }
+        ])
 
         // 色温偏移：正=暖（加红减蓝），负=冷（加蓝减红）
-        let w = preset.warmth
+        let w = CGFloat(preset.warmth)
         if abs(w) > 0.001 {
-            if let m = out.applyingFilter("CIColorMatrix", parameters: [
+            out = out.applyingFilter("CIColorMatrix", parameters: [
                 "inputRVector": CIVector(x: 1 + max(w, 0), y: 0, z: 0, w: 0),
                 "inputGVector": CIVector(x: 0, y: 1, z: 0, w: 0),
                 "inputBVector": CIVector(x: 0, y: 0, z: 1 + max(-w, 0), w: 0),
                 "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
-            ]) { out = m }
+            ])
         }
 
         // 暗角
         if preset.vignette > 0.001 {
             let extent = out.extent
-            if let v = out.applyingFilter("CIVignette", parameters: [
+            out = out.applyingFilter("CIVignette", parameters: [
                 "inputCenter": CIVector(x: extent.midX, y: extent.midY),
                 "inputRadius": min(extent.width, extent.height) * 0.75,
                 kCIInputIntensityKey: preset.vignette * 3,
-            ]) { out = v }
+            ])
         }
 
         // 胶片颗粒（纹理近似）
@@ -62,24 +62,23 @@ struct FilterEngine {
     /// 颗粒：以轻微模糊+提对比的副本按强度叠加，模拟胶片质感。
     private func applyGrain(_ image: CIImage, grain: Float) -> CIImage {
         let g = CGFloat(grain) * 0.4
-        guard let texture = image.applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 0.5])?
+        let texture = image.applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 0.5])
             .applyingFilter("CIColorControls", parameters: [kCIInputContrastKey: 1.0 + CGFloat(grain) * 2.0])
-        else { return image }
-        guard let tg = texture.applyingFilter("CIColorMatrix", parameters: [
+        let tg = texture.applyingFilter("CIColorMatrix", parameters: [
             "inputRVector": CIVector(x: g, y: 0, z: 0, w: 0),
             "inputGVector": CIVector(x: 0, y: g, z: 0, w: 0),
             "inputBVector": CIVector(x: 0, y: 0, z: g, w: 0),
             "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
-        ]) else { return image }
-        guard let og = image.applyingFilter("CIColorMatrix", parameters: [
+        ])
+        let og = image.applyingFilter("CIColorMatrix", parameters: [
             "inputRVector": CIVector(x: 1 - g, y: 0, z: 0, w: 0),
             "inputGVector": CIVector(x: 0, y: 1 - g, z: 0, w: 0),
             "inputBVector": CIVector(x: 0, y: 0, z: 1 - g, w: 0),
             "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
-        ]) else { return image }
-        guard let mixed = og.applyingFilter("CIAdditionCompositing", parameters: [
+        ])
+        let mixed = og.applyingFilter("CIAdditionCompositing", parameters: [
             kCIInputBackgroundImageKey: tg.clampedToExtent()
-        ]) else { return image }
+        ])
         return mixed.clampedToExtent()
     }
 
@@ -88,16 +87,16 @@ struct FilterEngine {
     /// 美颜：高斯模糊磨皮后与原图按细节比例混合（保留皮肤纹理），再提亮美白。
     func applyBeauty(_ image: CIImage, extent: CGRect) -> CIImage {
         let blurred = image.clampedToExtent()
-            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 5.0])?
-            .cropped(to: extent) ?? image
+            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 5.0])
+            .cropped(to: extent)
         // 62% 磨皮 + 38% 原图：自然磨皮、保留细节
         var out = blend(processed: blurred, original: image, intensity: 0.62, extent: extent)
         // 美白提亮、轻微降饱和使肤色通透
-        if let w = out.applyingFilter("CIColorControls", parameters: [
+        out = out.applyingFilter("CIColorControls", parameters: [
             kCIInputBrightnessKey: 0.05,
             kCIInputSaturationKey: 0.97,
             kCIInputContrastKey: 1.02,
-        ]) { out = w }
+        ])
         return out.cropped(to: extent)
     }
 
@@ -121,10 +120,9 @@ struct FilterEngine {
             "inputBVector": CIVector(x: 0, y: 0, z: 1 - a, w: 0),
             "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
         ])
-        guard let pp = p, let oo = o else { return processed.cropped(to: extent) }
-        guard let mixed = pp.applyingFilter("CIAdditionCompositing", parameters: [
-            kCIInputBackgroundImageKey: oo.clampedToExtent()
-        ]) else { return processed.cropped(to: extent) }
+        let mixed = p.applyingFilter("CIAdditionCompositing", parameters: [
+            kCIInputBackgroundImageKey: o.clampedToExtent()
+        ])
         return mixed.cropped(to: extent)
     }
 

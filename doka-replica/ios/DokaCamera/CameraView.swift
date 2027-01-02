@@ -89,7 +89,7 @@ struct CameraView: View {
                 .ignoresSafeArea()
                 .gesture(
                     DragGesture(minimumDistance: 0)
-                        .onEnded { value in showFocus(at: value.location, in: value.size) }
+                        .onEnded { value in showFocus(at: value.location, in: UIScreen.main.bounds.size) }
                 )
 
             // 九宫格辅助线
@@ -314,7 +314,7 @@ struct CameraView: View {
         motionManager = m
         guard m.isDeviceMotionAvailable else { return }
         m.deviceMotionUpdateInterval = 1.0 / 30.0
-        m.startDeviceMotionUpdates(to: .main) { [weak motion] motionData in
+        m.startDeviceMotionUpdates(to: .main) { [weak motion] motionData, _ in
             guard let motion, let attitude = motionData?.attitude else { return }
             motion.update(attitude: attitude)
         }

@@ -343,7 +343,7 @@ struct AlbumEditorView: View {
     }
 
     private func drawWatermark(into ctx: UIGraphicsImageRendererContext, size: CGSize) {
-        func text(_ s: String, _ font: UIFont, _ color: UIColor, at point: CGPoint) {
+        func text(_ s: String, _ font: UIFont, _ color: UIColor, _ point: CGPoint) {
             let sh = NSShadow()
             sh.shadowColor = UIColor.black.withAlphaComponent(0.6)
             sh.shadowBlurRadius = 2

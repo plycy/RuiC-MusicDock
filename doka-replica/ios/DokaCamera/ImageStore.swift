@@ -27,7 +27,7 @@ enum ImageStore {
                 if let data = asset.originalData, let img = UIImage(data: data) {
                     PHAssetChangeRequest.creationRequestForAsset(from: img)
                 }
-            } completion: { success, error in
+            } completionHandler: { success, error in
                 if !success {
                     NSLog("Doka 保存失败: \(error?.localizedDescription ?? "unknown")")
                 }
@@ -41,7 +41,7 @@ enum ImageStore {
             guard status == .authorized || status == .limited else { return }
             PHPhotoLibrary.shared().performChanges {
                 PHAssetChangeRequest.creationRequestForAsset(from: image)
-            } completion: { _, _ in }
+            } completionHandler: { _, _ in }
         }
     }
 }

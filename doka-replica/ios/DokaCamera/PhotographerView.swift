@@ -102,7 +102,8 @@ struct PhotographerView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
-            .background(active ? accentGradient(p).opacity(0.18) : AppTheme.card,
+            .background(active ? AnyShapeStyle(accentGradient(p).opacity(0.18))
+                               : AnyShapeStyle(AppTheme.card),
                         in: RoundedRectangle(cornerRadius: 14))
             .overlay {
                 if active {

@@ -109,8 +109,11 @@ struct CompositionOverlay: View {
                 }
                 // 手动框选中的临时矩形
                 if let s = dragStart, let c = dragCurrent {
-                    Rect(x1: s.x, y1: s.y, x2: c.x, y2: c.y)
-                        .stroke(ringColor, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+                    Path { p in
+                        p.addRect(CGRect(x: min(s.x, c.x), y: min(s.y, c.y),
+                                         width: abs(c.x - s.x), height: abs(c.y - s.y)))
+                    }
+                    .stroke(ringColor, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
                 }
             }
             .contentShape(Rectangle())
