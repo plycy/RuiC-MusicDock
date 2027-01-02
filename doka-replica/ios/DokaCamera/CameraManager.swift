@@ -1,4 +1,4 @@
-// build: v4 (HDR->SDR activeColorSpace + alpha normalization + explicit sRGB contexts)
+// build: v4-r2 (activeColorSpace is AVCaptureColorSpace enum; also disable auto wide-color)
 //
 //  CameraManager.swift
 //  Doka相机
@@ -108,9 +108,10 @@ final class CameraManager: NSObject, ObservableObject {
             // iPhone 14 Pro 及之后：挂有 AVCaptureVideoDataOutput 时会话停留在 HDR 色彩空间
             // （Apple Developer Forums #808363，与 sessionPreset 无关）；HDR 标注帧走 sRGB
             // CoreImage 管线整体亮度上移（预览发白）。强制 SDR，让预览帧附件正确。
+            session.automaticallyConfiguresCaptureDeviceForWideColor = false
             do {
                 try device.lockForConfiguration()
-                device.activeColorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
+                device.activeColorSpace = .sRGB
                 device.unlockForConfiguration()
             } catch { }
 
