@@ -1,0 +1,80 @@
+name: Build Doka Replica IPA
+on:
+  push:
+    branches: [main]
+    paths:
+      - "doka-replica/**"
+      - ".github/workflows/build-doka-replica.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain info
+        run: |
+          xcodebuild -version
+          sw_vers
+
+      - name: Build unsigned app
+        working-directory: doka-replica/ios
+        run: |
+          set -o pipefail
+          xcodebuild -project DokaCamera.xcodeproj -scheme DokaCamera -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_IDENTITY= build 2>&1 | tee /tmp/doka-build.log
+
+      - name: Package IPA
+        if: success()
+        working-directory: doka-replica/ios
+        run: |
+          APP=$(find build -name "DokaCamera.app" -type d | head -1)
+          echo "APP=$APP"
+          test -n "$APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          /usr/bin/zip -qry DokaCamera-replica-unsigned.ipa Payload
+          ls -lh DokaCamera-replica-unsigned.ipa
+
+      - name: Upload artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: doka-replica-ipa
+          path: doka-replica/ios/DokaCamera-replica-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Publish status to artifacts branch
+        if: always()
+        run: |
+          set -e
+          STATUS="${{ job.status }}"
+          mkdir -p /tmp/pub && cd /tmp/pub
+          git init -q doka-artifacts
+          cd doka-artifacts
+          git remote add origin "https://x-access-token:*** github.repository }}.git"
+          if git fetch -q origin artifacts-doka; then
+            git checkout -q FETCH_HEAD
+          else
+            echo "# doka replica artifacts" > README.md
+            git add -A && git -c user.name=ci -c user.email=ci@ci commit -qm init
+          fi
+          {
+            echo "status=$STATUS"
+            echo "sha=${GITHUB_SHA}"
+            echo "run=${{ github.run_id }}"
+            echo "time=$(date -u +%FT%TZ)"
+          } > LATEST-BUILD.txt
+          if [ "$STATUS" = "success" ]; then
+            cp "$GITHUB_WORKSPACE/doka-replica/ios/DokaCamera-replica-unsigned.ipa" ./DokaCamera-replica-unsigned.ipa
+            rm -f BUILD-LOG.txt
+          else
+            tail -c 30000 /tmp/doka-build.log > BUILD-LOG.txt 2>/dev/null || true
+          fi
+          git add -A
+          git -c user.name=ci -c user.email=ci@ci commit -qm "build $STATUS ${GITHUB_SHA:0:8}" || echo "no changes to commit"
+          git push -q origin HEAD:artifacts-doka
+          echo "published status=$STATUS"

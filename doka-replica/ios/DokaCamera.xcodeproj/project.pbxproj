@@ -1,0 +1,355 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		85464CB8024D4282839F60A0 /* DokaCameraApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B01C912FA7B65A1A1F9A27AF /* DokaCameraApp.swift */; };
+		470929319A2849F2075426E4 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1356014D1C404D1ED64ACCEB /* Models.swift */; };
+		1E66A5156B9888674AFDA5D9 /* CameraManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45D37D1C7FFA3E9DB94EFF8B /* CameraManager.swift */; };
+		F29F0DC8458B732439EDCE07 /* FilterEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDFBDE8A39B93EFB66065C53 /* FilterEngine.swift */; };
+		63DDE647DE27BB08F016C236 /* CompositionKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6F488F4B9CC9FE9726C46DB /* CompositionKit.swift */; };
+		E25FD3209BD94E753C65AB9E /* CameraView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 655946C5908B89EBC9877051 /* CameraView.swift */; };
+		B66B7219E529AEA57BE5D5A8 /* FilterPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5418405CE9DD1867B698110D /* FilterPanelView.swift */; };
+		C451F1030AF89B62900EED86 /* PhotographerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04C2BBE812D1DB76E633715D /* PhotographerView.swift */; };
+		F1234130B3D029DE0253D2B1 /* AlbumView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B49A6C0479AFAFEA5057A5F3 /* AlbumView.swift */; };
+		440E6D39C92E5814A9696388 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E44248E41C6B8F8115196BE /* ProfileView.swift */; };
+		512FD0B95F55E82E2FE9D0D8 /* ImageStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 853679462EFB7F4E1B6D0786 /* ImageStore.swift */; };
+		0412910FF51AB21CDBECD033 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 53BFACF22BD98CA54003260B /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		B01C912FA7B65A1A1F9A27AF /* DokaCameraApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DokaCameraApp.swift; sourceTree = "<group>"; };
+		1356014D1C404D1ED64ACCEB /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		45D37D1C7FFA3E9DB94EFF8B /* CameraManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraManager.swift; sourceTree = "<group>"; };
+		BDFBDE8A39B93EFB66065C53 /* FilterEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilterEngine.swift; sourceTree = "<group>"; };
+		E6F488F4B9CC9FE9726C46DB /* CompositionKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompositionKit.swift; sourceTree = "<group>"; };
+		655946C5908B89EBC9877051 /* CameraView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraView.swift; sourceTree = "<group>"; };
+		5418405CE9DD1867B698110D /* FilterPanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilterPanelView.swift; sourceTree = "<group>"; };
+		04C2BBE812D1DB76E633715D /* PhotographerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotographerView.swift; sourceTree = "<group>"; };
+		B49A6C0479AFAFEA5057A5F3 /* AlbumView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumView.swift; sourceTree = "<group>"; };
+		7E44248E41C6B8F8115196BE /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
+		853679462EFB7F4E1B6D0786 /* ImageStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageStore.swift; sourceTree = "<group>"; };
+		B5618D4C73F5589C19DB2591 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		53BFACF22BD98CA54003260B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		874A673FD59BCD04A91054EB /* DokaCamera.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DokaCamera.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		349B578E88FC623128D2018B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		2A44C54E23411059C3A1A1E1 = {
+			isa = PBXGroup;
+			children = (
+				21DAB855A1D5365EDDCFDA79 /* DokaCamera */,
+				433D647A17039DC680DEAE8F /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		21DAB855A1D5365EDDCFDA79 /* DokaCamera */ = {
+			isa = PBXGroup;
+			children = (
+				B01C912FA7B65A1A1F9A27AF /* DokaCameraApp.swift */,
+				1356014D1C404D1ED64ACCEB /* Models.swift */,
+				45D37D1C7FFA3E9DB94EFF8B /* CameraManager.swift */,
+				BDFBDE8A39B93EFB66065C53 /* FilterEngine.swift */,
+				E6F488F4B9CC9FE9726C46DB /* CompositionKit.swift */,
+				655946C5908B89EBC9877051 /* CameraView.swift */,
+				5418405CE9DD1867B698110D /* FilterPanelView.swift */,
+				04C2BBE812D1DB76E633715D /* PhotographerView.swift */,
+				B49A6C0479AFAFEA5057A5F3 /* AlbumView.swift */,
+				7E44248E41C6B8F8115196BE /* ProfileView.swift */,
+				853679462EFB7F4E1B6D0786 /* ImageStore.swift */,
+				B5618D4C73F5589C19DB2591 /* Info.plist */,
+				53BFACF22BD98CA54003260B /* Assets.xcassets */,
+			);
+			path = DokaCamera;
+			sourceTree = "<group>";
+		};
+		433D647A17039DC680DEAE8F /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				874A673FD59BCD04A91054EB /* DokaCamera.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		DCE1FDC796E781D6D3A650B5 /* DokaCamera */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 009BCBF0C85A9D3AD30F8EB7 /* Build configuration list for PBXNativeTarget "DokaCamera" */;
+			buildPhases = (
+				F3F3D267CF0FD5307403D537 /* Sources */,
+				349B578E88FC623128D2018B /* Frameworks */,
+				41B260B1D2A5E0B273280C8E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = DokaCamera;
+			productName = DokaCamera;
+			productReference = 874A673FD59BCD04A91054EB /* DokaCamera.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		46F86FAA6BBF9AC94A7E4595 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					DCE1FDC796E781D6D3A650B5 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+				};
+			};
+			buildConfigurationList = 938CBF74E81D18A798197C2C /* Build configuration list for PBXProject "DokaCamera" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+				"zh-Hans",
+			);
+			mainGroup = 2A44C54E23411059C3A1A1E1;
+			productRefGroup = 433D647A17039DC680DEAE8F /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				DCE1FDC796E781D6D3A650B5 /* DokaCamera */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		41B260B1D2A5E0B273280C8E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0412910FF51AB21CDBECD033 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		F3F3D267CF0FD5307403D537 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				85464CB8024D4282839F60A0 /* DokaCameraApp.swift in Sources */,
+				470929319A2849F2075426E4 /* Models.swift in Sources */,
+				1E66A5156B9888674AFDA5D9 /* CameraManager.swift in Sources */,
+				F29F0DC8458B732439EDCE07 /* FilterEngine.swift in Sources */,
+				63DDE647DE27BB08F016C236 /* CompositionKit.swift in Sources */,
+				E25FD3209BD94E753C65AB9E /* CameraView.swift in Sources */,
+				B66B7219E529AEA57BE5D5A8 /* FilterPanelView.swift in Sources */,
+				C451F1030AF89B62900EED86 /* PhotographerView.swift in Sources */,
+				F1234130B3D029DE0253D2B1 /* AlbumView.swift in Sources */,
+				440E6D39C92E5814A9696388 /* ProfileView.swift in Sources */,
+				512FD0B95F55E82E2FE9D0D8 /* ImageStore.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		6A088129990CBE33B5A5D958 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_MATCHES = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				DEBUG_INFORMATION_FORMAT = "dwarf";
+				ENABLE_TESTABILITY = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+				"DEBUG=1",
+				"$(inherited)",
+			);
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		8747B51BAAE69EC1998EB631 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_MATCHES = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				GCC_OPTIMIZATION_LEVEL = s;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		3D47E6BC3DD8A305DD56CAA3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DokaCamera/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+				"$(inherited)",
+				"@executable_path/Frameworks",
+			);
+				MARKETING_VERSION = 2.2.37;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ydgn.dokacamera;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		D685044306864A7AACBB958C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DokaCamera/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+				"$(inherited)",
+				"@executable_path/Frameworks",
+			);
+				MARKETING_VERSION = 2.2.37;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ydgn.dokacamera;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		938CBF74E81D18A798197C2C /* Build configuration list for PBXProject "DokaCamera" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6A088129990CBE33B5A5D958 /* Debug */,
+				8747B51BAAE69EC1998EB631 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		009BCBF0C85A9D3AD30F8EB7 /* Build configuration list for PBXNativeTarget "DokaCamera" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3D47E6BC3DD8A305DD56CAA3 /* Debug */,
+				D685044306864A7AACBB958C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+	};
+	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+}
