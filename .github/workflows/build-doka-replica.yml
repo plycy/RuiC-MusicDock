@@ -47,34 +47,27 @@ jobs:
           path: doka-replica/ios/DokaCamera-replica-unsigned.ipa
           if-no-files-found: error
 
-      - name: Publish status to artifacts branch
+      - name: Publish status to main
         if: always()
         run: |
-          set -e
           STATUS="${{ job.status }}"
-          mkdir -p /tmp/pub && cd /tmp/pub
-          git init -q doka-artifacts
-          cd doka-artifacts
-          git remote add origin "https://x-access-token:*** github.repository }}.git"
-          if git fetch -q origin artifacts-doka; then
-            git checkout -q FETCH_HEAD
-          else
-            echo "# doka replica artifacts" > README.md
-            git add -A && git -c user.name=ci -c user.email=ci@ci commit -qm init
-          fi
+          cd "$GITHUB_WORKSPACE"
+          git config user.name "ci"
+          git config user.email "ci@ci"
+          mkdir -p doka-replica/artifacts
           {
             echo "status=$STATUS"
             echo "sha=${GITHUB_SHA}"
             echo "run=${{ github.run_id }}"
             echo "time=$(date -u +%FT%TZ)"
-          } > LATEST-BUILD.txt
+          } > doka-replica/artifacts/LATEST-BUILD.txt
           if [ "$STATUS" = "success" ]; then
-            cp "$GITHUB_WORKSPACE/doka-replica/ios/DokaCamera-replica-unsigned.ipa" ./DokaCamera-replica-unsigned.ipa
-            rm -f BUILD-LOG.txt
+            cp doka-replica/ios/DokaCamera-replica-unsigned.ipa doka-replica/artifacts/DokaCamera-replica-unsigned.ipa
+            rm -f doka-replica/artifacts/BUILD-LOG.txt
           else
-            tail -c 30000 /tmp/doka-build.log > BUILD-LOG.txt 2>/dev/null || true
+            tail -c 60000 /tmp/doka-build.log > doka-replica/artifacts/BUILD-LOG.txt 2>/dev/null || true
           fi
-          git add -A
-          git -c user.name=ci -c user.email=ci@ci commit -qm "build $STATUS ${GITHUB_SHA:0:8}" || echo "no changes to commit"
-          git push -q origin HEAD:artifacts-doka
-          echo "published status=$STATUS"
+          git add doka-replica/artifacts
+          git commit -qm "ci: doka build $STATUS ${GITHUB_SHA:0:8}" || echo "no changes"
+          git push origin HEAD:main || { git pull --rebase -q origin main && git push origin HEAD:main; }
+          echo "PUBLISH-DONE status=$STATUS"
