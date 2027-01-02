@@ -32,9 +32,8 @@ final class PreviewUIView: UIView {
         lastRender = now
         renderQueue.async { [weak self] in
             guard let self else { return }
-            let scale: CGFloat = 0.5
-            let scaled = ci.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
-            guard let cg = self.ciContext.createCGImage(scaled, from: scaled.extent) else { return }
+            // 输入已由 renderPreview 降采样(0.5)，此处按原尺寸渲染，避免二次缩小发糊
+            guard let cg = self.ciContext.createCGImage(ci, from: ci.extent) else { return }
             DispatchQueue.main.async {
                 self.layer.contents = cg
             }
@@ -279,7 +278,7 @@ struct CameraView: View {
     private func shutter() {
         // 拍照：原图与滤镜版同时留存（底片保存）
         camera.capturePhoto(preset: settings.preset,
-                            intensity: settings.intensity,
+                            intensity: settings.intensity / 100.0,
                             beautyOn: settings.beautyOn)
     }
 
