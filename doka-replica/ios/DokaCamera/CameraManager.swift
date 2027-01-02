@@ -94,18 +94,10 @@ final class CameraManager: NSObject, ObservableObject {
             }
 
             self.videoOutput.alwaysDiscardsLateVideoFrames = true
-            // 优先原生YUV格式：32BGRA需AVFoundation做YUV→RGB转换，在iPhone 16 Pro/iOS 27的
-            // HDR管线上转换帧整体亮度上移（预览过曝发白）。420f/420v为原生捕获格式，
-            // CoreImage按附件（矩阵/动态范围）正确完成YUV→RGB。
-            let availableFormats = Set(self.videoOutput.availablePixelFormatTypes.map { $0.uint32Value })
-            let candidates: [UInt32] = [
-                UInt32(kCVPixelFormatType_420YpCbCr8BiPlanarFullRange),
-                UInt32(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange),
-                UInt32(kCVPixelFormatType_32BGRA),
-            ]
-            let chosenFormat = candidates.first { availableFormats.contains($0) } ?? UInt32(kCVPixelFormatType_32BGRA)
+            // 原生YUV格式(420f)：32BGRA需AVFoundation做YUV→RGB转换，在iPhone 16 Pro/iOS 27的
+            // HDR管线上转换帧整体亮度上移（预览过曝发白）；420f下CoreImage按附件正确完成转换。
             self.videoOutput.videoSettings = [
-                kCVPixelBufferPixelFormatTypeKey as String: chosenFormat
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
             ]
             self.videoOutput.setSampleBufferDelegate(self, queue: self.videoQueue)
             if self.session.canAddOutput(self.videoOutput) {
@@ -272,12 +264,7 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
                        didOutput sampleBuffer: CMSampleBuffer,
                        from connection: AVCaptureConnection) {
         guard let pb = sampleBuffer.imageBuffer else { return }
-        var ci = CIImage(cvPixelBuffer: pb)
-        // 按连接变换对齐设备方向（单位阵时为空操作）
-        let t = connection.preferredTransform
-        if t.a != 1 || t.b != 1 || t.c != 1 || t.d != 1 || t.tx != 0 || t.ty != 0 {
-            ci = ci.transformed(by: t)
-        }
+        let ci = CIImage(cvPixelBuffer: pb)
         if let processor = frameProcessor, let out = processor(ci) {
             processedFrameHandler?(out)
         } else {
