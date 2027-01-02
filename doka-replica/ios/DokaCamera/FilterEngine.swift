@@ -13,7 +13,7 @@ import UIKit
 struct FilterEngine {
     let ciContext: CIContext
 
-    init(ciContext: CIContext = CIContext()) {
+    init(ciContext: CIContext = CIContext(options: [.workingColorSpace: CGColorSpace(name: CGColorSpace.sRGB)!])) {
         self.ciContext = ciContext
     }
 
@@ -138,7 +138,12 @@ struct FilterEngine {
         if beauty {
             filtered = applyBeauty(filtered, extent: extent)
         }
-        return blend(processed: filtered, original: ciImage, intensity: intensity, extent: extent)
+        let blended = blend(processed: filtered, original: ciImage, intensity: intensity, extent: extent)
+        // Porter-Duff CIAdditionCompositing（颗粒/磨皮/强度三段混合）逐层累加 alpha
+        // （1→2→4→5，超出 1.0 规范上限）。出口处合成到不透明黑底上：
+        // source-over 配不透明目标把 alpha 重置回 1.0，预乘 RGB 保持不变。
+        let opaque = CIImage(color: CIColor(red: 0, green: 0, blue: 0, alpha: 1)).cropped(to: extent)
+        return blended.composited(over: opaque)
     }
 
     /// 实时预览用：降分辨率快速渲染（色调与最终一致，所见即所得）。

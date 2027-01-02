@@ -14,7 +14,7 @@ import CoreMotion
 // MARK: - 实时预览视图（Core Image 渲染）
 
 final class PreviewUIView: UIView {
-    private let ciContext = CIContext()
+    private let ciContext = CIContext(options: [.workingColorSpace: CGColorSpace(name: CGColorSpace.sRGB)!])
     private let renderQueue = DispatchQueue(label: "doka.preview.render")
     private var lastRender: CFTimeInterval = 0
 

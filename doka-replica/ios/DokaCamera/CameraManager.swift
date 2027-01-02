@@ -1,4 +1,4 @@
-// build: v3-r2 (retrigger after runner stall)
+// build: v4 (HDR->SDR activeColorSpace + alpha normalization + explicit sRGB contexts)
 //
 //  CameraManager.swift
 //  Doka相机
@@ -18,7 +18,7 @@ final class CameraManager: NSObject, ObservableObject {
     private let photoOutput = AVCapturePhotoOutput()
     private let videoOutput = AVCaptureVideoDataOutput()
     private let videoQueue = DispatchQueue(label: "doka.videoQueue")
-    let ciContext = CIContext(options: nil)
+    let ciContext = CIContext(options: [.workingColorSpace: CGColorSpace(name: CGColorSpace.sRGB)!])
 
     // 发布状态（主线程更新）
     @Published var isAuthorized = false
@@ -104,6 +104,15 @@ final class CameraManager: NSObject, ObservableObject {
             if self.session.canAddOutput(self.videoOutput) {
                 self.session.addOutput(self.videoOutput)
             }
+
+            // iPhone 14 Pro 及之后：挂有 AVCaptureVideoDataOutput 时会话停留在 HDR 色彩空间
+            // （Apple Developer Forums #808363，与 sessionPreset 无关）；HDR 标注帧走 sRGB
+            // CoreImage 管线整体亮度上移（预览发白）。强制 SDR，让预览帧附件正确。
+            do {
+                try device.lockForConfiguration()
+                device.activeColorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
+                device.unlockForConfiguration()
+            } catch { }
 
             self.session.commitConfiguration()
         }
