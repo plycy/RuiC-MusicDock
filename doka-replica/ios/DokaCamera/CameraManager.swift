@@ -83,7 +83,7 @@ final class CameraManager: NSObject, ObservableObject {
             }
             self.session.addInput(input)
             self.currentDevice = device
-            self.publish { $0.maxZoom = min(device.activeVideoMaxZoomFactor, 8.0) }
+            self.publish { $0.maxZoom = min(device.maxAvailableVideoZoomFactor, 8.0) }
 
             if self.photoOutput.isHighResolutionCaptureEnabled == false {
                 // 保持默认
@@ -147,7 +147,7 @@ final class CameraManager: NSObject, ObservableObject {
     func setZoom(_ factor: CGFloat) {
         sessionQueue.async { [weak self] in
             guard let self, let device = self.currentDevice else { return }
-            let clamped = min(max(factor, 1.0), device.activeVideoMaxZoomFactor)
+            let clamped = min(max(factor, 1.0), device.maxAvailableVideoZoomFactor)
             do {
                 try device.lockForConfiguration()
                 device.videoZoomFactor = clamped
